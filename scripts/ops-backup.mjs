@@ -21,6 +21,7 @@ const apiUrl = process.env.SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const databaseUrl = process.env.SUPABASE_DB_URL;
 const testLoopback = has("--allow-loopback-test");
+const dockerTestClient = process.env.LT_BACKUP_DOCKER_CLIENT === "true";
 const execute = has("--execute");
 const iso = new Date().toISOString().replaceAll(":", "").replaceAll("-", "");
 const loopbackHosts = new Set(["127.0.0.1", "localhost"]);
@@ -33,6 +34,7 @@ const db = new URL(databaseUrl);
 const isLoopback = loopbackHosts.has(api.hostname) && loopbackHosts.has(db.hostname);
 if (isLoopback) {
   assert.ok(testLoopback, "loopback export requires --allow-loopback-test");
+  assert.ok(!dockerTestClient || testLoopback, "container client is test-only");
 } else {
   assert.equal(api.origin, `https://${ref}.supabase.co`, "project ref does not match API host");
   assert.equal(db.hostname, `db.${ref}.supabase.co`, "use the matching direct database host");
@@ -43,8 +45,8 @@ if (!execute) {
   console.log(JSON.stringify({ mode: "plan-only", projectRef: ref, loopback: isLoopback, root, includes: ["public schema/data dump", "Auth user manifest", "Storage bucket settings and object bytes", "SHA-256 file manifest"] }));
   process.exit(0);
 }
-const pgDumpCheck = spawnSync("pg_dump", ["--version"], { stdio: "ignore" });
-assert.equal(pgDumpCheck.status, 0, "pg_dump is required; install PostgreSQL client tools before exporting");
+const pgDumpCheck = dockerTestClient ? null : spawnSync("pg_dump", ["--version"], { stdio: "ignore" });
+if (!dockerTestClient) assert.equal(pgDumpCheck.status, 0, "pg_dump is required; install a compatible PostgreSQL client before exporting");
 if (!isLoopback) {
   assert.equal(process.platform, "win32", "production export is currently restricted to Windows");
   const volume = path.parse(path.resolve(root)).root;
@@ -77,7 +79,13 @@ try {
   const dbName = decodeURIComponent(db.pathname.slice(1));
   const dumpPath = path.join(snapshotDir, "public.dump");
   const dbEnv = { ...process.env, PGPASSWORD: pgpass, PGSSLMODE: isLoopback ? "disable" : "require" };
-  await run("pg_dump", ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--schema=public", "--schema=supabase_migrations", "--no-owner", "--no-acl", "--file", dumpPath], dbEnv);
+  const dumpArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--schema=public", "--schema=supabase_migrations", "--no-owner", "--no-acl", "--file", dockerTestClient ? "/backup/public.dump" : dumpPath];
+  if (dockerTestClient) {
+    assert.ok(isLoopback, "containerized pg_dump is allowed only against loopback");
+    await run("docker", ["run", "--rm", "--network", "host", "--volume", `${snapshotDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_dump", ...dumpArgs], dbEnv);
+  } else {
+    await run("pg_dump", dumpArgs, dbEnv);
+  }
   const files = [{ path: "public.dump", bytes: (await stat(dumpPath)).size, sha256: await digestFile(dumpPath) }];
   {
     const admin = createClient(api.origin, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
