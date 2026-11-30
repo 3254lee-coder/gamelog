@@ -13,7 +13,7 @@ async function ensureBucket(name,isPublic){
   if(!listed.data.some(row=>row.name===name)){const created=await admin.storage.createBucket(name,{public:isPublic});assert.ifError(created.error);}
 }
 async function createMember(label){
-  const email="restore-"+randomUUID()+"@example.test",created=await admin.auth.admin.createUser({email,password:randomUUID()+"Aa!",email_confirm:true,user_metadata:{nickname:label}});
+  const email=label+"-"+randomUUID()+"@example.test",created=await admin.auth.admin.createUser({email,password:randomUUID()+"Aa!",email_confirm:true,user_metadata:{nickname:label}});
   assert.ifError(created.error);return {id:created.data.user.id,email,metadata:created.data.user.user_metadata};
 }
 async function upload(bucket,name,bytes){const result=await admin.storage.from(bucket).upload(name,bytes,{contentType:"image/png"});assert.ifError(result.error);}
@@ -58,8 +58,8 @@ if(mode==="export"){
   for(const file of saved.files){const oldId=saved.members.find(m=>file.path.startsWith(m.id+"/")).id;const pathName=file.path.replace(oldId,idMap[oldId]);const bytes=Buffer.from(file.bytes,"base64");await upload(file.bucket,pathName,bytes);const downloaded=await admin.storage.from(file.bucket).download(pathName);assert.ifError(downloaded.error);assert.deepEqual(Buffer.from(await downloaded.data.arrayBuffer()),bytes);}
   const post=await admin.from("tortoise_posts").select("author_id,image_paths").eq("id",saved.rows.ids.post).single();assert.ifError(post.error);assert.equal(post.data.author_id,idMap[saved.rows.posts[0].author_id]);assert.ok(post.data.image_paths[0].startsWith(idMap[saved.rows.posts[0].author_id]+"/"));
   const reply=await admin.from("tortoise_comments").select("author_id,parent_id,post_id").eq("id",saved.rows.ids.reply).single();assert.ifError(reply.error);assert.equal(reply.data.author_id,idMap[saved.rows.comments[1].author_id]);assert.equal(reply.data.parent_id,saved.rows.ids.parent);assert.equal(reply.data.post_id,saved.rows.ids.post);
-  const record=await admin.from("tortoise_growth_records").select("user_id,tortoise_id,photo_path").eq("id",saved.rows.ids.growth).single();assert.ifError(record.error);assert.equal(record.data.user_id,idMap[saved.rows.members[0].id]);assert.equal(record.data.tortoise_id,saved.rows.ids.turtle);assert.ok(record.data.photo_path.startsWith(idMap[saved.rows.members[0].id]+"/"));
-  const restoredReview=await admin.from("reviews").select("user_id").eq("id",saved.rows.ids.review).single();assert.ifError(restoredReview.error);assert.equal(restoredReview.data.user_id,idMap[saved.rows.members[0].id]);
+  const record=await admin.from("tortoise_growth_records").select("user_id,tortoise_id,photo_path").eq("id",saved.rows.ids.growth).single();assert.ifError(record.error);assert.equal(record.data.user_id,idMap[saved.members[0].id]);assert.equal(record.data.tortoise_id,saved.rows.ids.turtle);assert.ok(record.data.photo_path.startsWith(idMap[saved.members[0].id]+"/"));
+  const restoredReview=await admin.from("reviews").select("user_id").eq("id",saved.rows.ids.review).single();assert.ifError(restoredReview.error);assert.equal(restoredReview.data.user_id,idMap[saved.members[0].id]);
   const anonClient=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}}),publicPost=await anonClient.from("tortoise_posts").select("id").eq("id",saved.rows.ids.post).single();assert.ifError(publicPost.error);
   console.log("PASS: synthetic graph restored with original synthetic Auth UUIDs, preserved relational IDs and verified Storage bytes");
 }else throw new Error("mode must be export or restore");
