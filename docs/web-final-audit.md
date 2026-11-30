@@ -1,12 +1,12 @@
 # LIKE TURTLE 운영 반영 전 최종 검증 기록
 
-- 기준일: 2026-11-28 (Asia/Seoul)
+- 기준일: 2026-11-30 (Asia/Seoul)
 - 저장소: [3254lee-coder/gamelog](https://github.com/3254lee-coder/gamelog)
 - 검토 브랜치: `dev/web-readiness`
 - 운영 서비스: [like-turtle.vercel.app](https://like-turtle.vercel.app)
 - 최종 기능 검증 커밋: `538922c6b43a874f2565daef77ef25d8973fc296`
 - 최종 감사 문서 커밋: `a1fc27793083401229d0cb81c9dea0ecbec0bdbf`
-- CI #64와 #66은 사용자가 성공을 확인했다. 최종 통합 CI [#78](https://github.com/3254lee-coder/gamelog/actions/runs/46114082422) 및 감사 문서 커밋 CI [#79](https://github.com/3254lee-coder/gamelog/actions/runs/46114351286)은 모두 성공했다.
+- CI #64와 #66은 사용자가 성공을 확인했다. 최종 통합 CI [#78](https://github.com/3254lee-coder/gamelog/actions/runs/46114082422), 감사 문서 CI [#79](https://github.com/3254lee-coder/gamelog/actions/runs/46114351286), 최신 코드·문서 기준 CI [#80](https://github.com/3254lee-coder/gamelog/actions/runs/46114551568)은 모두 성공했다. 2026-11-30 운영 Storage 보호 함수 정의를 반영한 이번 문서 변경은 후속 CI에서 확인한다.
 - 운영 DB, 실제 회원/Auth/Storage 자료, `main`, Vercel 운영 배포는 변경하지 않았다. 자동 탈퇴는 활성화하지 않았다.
 
 ## 1. 기존 GAMELOG `reviews` 테이블
@@ -37,7 +37,7 @@
 
 ## 4. 탈퇴·Storage·세션의 잔존 위험
 
-운영 메타데이터에는 `storage.objects`의 statement-level BEFORE DELETE 트리거 `protect_objects_delete`가 `storage.protect_delete()`를 실행한다고 나타난다. 운영 함수 본문은 제공된 조회 결과에 없으며, 운영의 실제 Storage API DELETE 경로에서 이 트리거가 어떤 경우를 거부하는지는 직접 실행되지 않았다. 표준 Supabase Storage API 삭제는 격리 CI에서 시험했지만 운영 버전 호환성은 미검증이다. **DB SQL로 Storage 메타데이터를 직접 DELETE하지 않는다.** 운영 적용 전 별도 읽기 전용 조회로 함수 정의/소유자/권한을 확인하고, 필요하면 비운영 프로젝트에서 같은 Storage 버전/API 동작을 검증한다.
+운영자가 2026-11-30 제공한 실제 함수 정의로 확인했다. `storage.protect_delete()`의 소유자는 `supabase_storage_admin`, `SECURITY DEFINER`는 꺼져 있고 함수 설정은 별도 지정이 없다. 함수는 `current_setting('storage.allow_delete_query', true)`가 `true`가 아니면 SQLSTATE `42501`과 Storage API 사용 안내를 내며 삭제를 거부한다. 따라서 이 함수는 해당 GUC를 허용값으로 설정하지 않은 직접 SQL 삭제를 막는다. Storage API의 내부 실행이 그 설정을 적용해 정상 삭제되는 구조로 보이지만, 제공된 함수 정의만으로 운영 API 호출이 실제 성공하는지는 증명되지 않는다. 로컬 Supabase Storage API 삭제는 격리 CI에서 통과했다. 운영 API 삭제는 실행하지 않았다. **DB SQL로 Storage 메타데이터를 직접 DELETE하지 않는다.** 잔존 확인은 비운영 환경에서 운영 Storage 버전/API 동작을 대조하는 것이다.
 
 탈퇴 시작 후 개발 마이그레이션은 앱 데이터 변경을 막지만, 기존 Supabase access JWT는 만료 시각까지 유효할 수 있다. DB 쓰기는 RLS/가드로 거부될 수 있어도 세션 자체를 즉시 무효화하는 것과 같지 않으며, Storage/공개 읽기/RPC 등 모든 요청의 중단을 보장한다고 볼 수 없다. 알림 `read_at` 수정처럼 별도 권한 경로도 운영 반영 전 확인이 필요하다. 재시도는 개인정보 익명화 후 Storage 삭제/Auth 삭제 순서이며, Storage 삭제 성공 뒤 Auth 삭제가 실패하면 사진은 일부 또는 전부 없지만 계정은 남을 수 있다. 파일 백업 없이는 해당 바이트 복구가 불가능하다. 자동 탈퇴를 켜기 전에 재시도 가능한 상태 표시, 관리자 지원 절차, 사진 복구 불가 고지 및 JWT 만료까지의 접근정책을 결정해야 한다.
 
@@ -51,7 +51,7 @@
 - 알림 RLS는 본인 행 SELECT와 `read_at` UPDATE 정책이며 열별 권한 결과도 제공됐다. 관리자 게시글/댓글/고정글 정책의 관리자 계정 조건은 SECURITY DEFINER 관리자 RPC의 UID 조건과 일치한다고 제공 자료에서 확인됐다.
 - 기존 댓글 알림 AFTER INSERT 트리거와 reply validation 트리거가 존재한다. 제공된 validation 함수는 익명화 UPDATE를 허용한다.
 - 운영 Storage 정책, 공개/비공개 버킷 및 파일 크기 제한이 확인됐다. 001~007의 운영 호환성 검토는 과거 CI #34 등 개발 검증에 더해 제공된 운영 메타데이터를 기준으로 갱신했다. 008은 이번 개발 추가분으로 운영 적용 전 격리 CI에서 검증한다.
-- `storage.protect_delete()` 본문과 실제 운영 함수 실행 결과는 확보되지 않았다. 운영 DB/RPC/트리거를 변경하지 않았고 운영에서 탈퇴/삭제 시험도 하지 않았다.
+- `storage.protect_delete()` 본문·소유자·SECURITY DEFINER 및 예외 조건은 제공된 정의로 확인했다. 운영 Storage API 삭제 경로의 실제 성공/거부 동작과 GUC 설정 주체는 직접 검증하지 않았다. 운영 DB/RPC/트리거는 변경하지 않았고 운영에서 탈퇴/삭제 시험도 하지 않았다.
 
 ## 6. 검증·문서화 상태 및 체크리스트
 
@@ -66,7 +66,8 @@
 | 게시글/댓글/알림·검색/정렬/페이지네이션 | 통과 | CI #78에서 검색·정렬·페이지네이션, 자동 댓글/답글 알림, read_at 권한, 차단 직접 API와 비회원 공개 조회 통과 |
 | 관리자/회원 권한 분리 | 통과 | CI #78에서 관리자 신고 검토/해결과 일반 회원 큐 거부, 일반 회원 관리자 RPC/계정 삭제 거부 통과 |
 | dependency audit / lint / 빌드 | 통과 | CI #78: `pnpm audit` 취약점 없음, ESLint, Next.js 빌드/타입 검사 성공 |
-| 실제 운영 Storage 보호 트리거 본문/동작 | 미검증 | 본문 미제공, 운영 동작 시험 금지 |
+| 운영 Storage 보호 함수 정의 | 확인 완료 | `supabase_storage_admin` 소유, SECURITY DEFINER 아님; GUC가 true가 아니면 42501로 거부 |
+| 운영 Storage API 삭제 경로 | 미검증 | 함수 정의는 제공됐으나 운영 API 호출 및 설정 적용 주체 미검증; 로컬 Storage API는 CI에서 검증 |
 | 운영 탈퇴 재시도/사진 복구 | 부분 검증 | 합성 격리 시험; 운영 사진 백업/실제 복구 미검증 |
 | 운영 DB/Auth/Storage 백업 복원점 | 미검증 | 실제 백업을 만들지 않음 |
 | 모바일 기기별 전체 회귀 | 미검증 | 자동화된 모바일 브라우저 범위 한계 |
@@ -80,7 +81,7 @@ CI #73~#77은 통합 회귀 테스트에서 실패했다. #78 로그에서 원�
 
 운영 반영 체크리스트:
 - [ ] Supabase 무료 플랜의 백업/복원 가능 범위, 저장 공간, 프로젝트 수, 보존 기간을 확인한다.
-- [ ] 운영 Storage 보호 함수 본문과 소유자/권한을 비밀값·회원행 없이 조회하고, 비운영 환경에서 Storage API DELETE 동작을 검증한다.
+- [ ] 운영 함수 정의는 확인했다. 운영 Storage API의 GUC 설정/삭제 동작은 비운영 환경에서 같은 Storage 버전으로 대조하고, 앱에 노출된 RPC가 이 GUC를 임의 설정할 수 있는 경로가 없는지 검토한다.
 - [ ] 정책 결정(아래)을 확정하고 privacy/terms/support 절차와 사용자 안내에 반영한다.
 - [ ] 개발 브랜치 최종 커밋의 CI가 통과하고 복구 리허설 로그가 모두 성공했는지 확인한다.
 - [ ] 운영과 분리된 백업/복원 지점을 만든 뒤 001~008 적용 계획을 다시 검토한다. 실제 적용은 별도 승인과 운영 창구 지정 후에만 진행한다.
@@ -97,4 +98,4 @@ CI #73~#77은 통합 회귀 테스트에서 실패했다. #78 로그에서 원�
 6. **세션 중단:** 권고는 탈퇴 시작 즉시 앱 쓰기를 막고 클라이언트 로그아웃을 시도하되, JWT 만료 전까지 남는 제한을 안내하며 완료 응답 전에는 보호되지 않은 세션이 남지 않도록 서버 정책을 점검하는 것이다.
 7. **운영 담당과 복구 목표:** 권고는 탈퇴 실패 문의 담당자, 무료 범위에 맞는 백업 간격, 실측 복구 목표(RPO/RTO)를 정하고 합성 리허설 후 승인하는 것이다.
 
-현 시점 권고: **운영 배포/마이그레이션/자동 탈퇴 활성화는 보류.** CI #78과 #79는 개발 브랜치 격리 검증이다. 운영 Storage 보호 함수 본문/동작, 실제 운영 백업 및 복원, 사용자 정책 결정이 남아 있다. 운영자가 별도로 승인하기 전에는 어떤 운영 반영도 하지 않는다.
+현 시점 권고: **운영 배포/마이그레이션/자동 탈퇴 활성화는 보류.** CI #78~#80은 개발 브랜치 격리 검증이다. 운영 Storage 보호 함수 정의는 확인됐으나 운영 API 동작, 실제 운영 백업 및 복원, 사용자 정책 결정이 남아 있다. 운영자가 별도로 승인하기 전에는 어떤 운영 반영도 하지 않는다.
