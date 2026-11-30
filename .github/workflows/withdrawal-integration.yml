@@ -30,6 +30,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.4.0
+      - name: Install PostgreSQL client for snapshot export test
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y postgresql-client
       - uses: pnpm/action-setup@v4
         with:
           version: 11.25.0
