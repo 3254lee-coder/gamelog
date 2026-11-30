@@ -68,10 +68,8 @@ await writeFile(partial, "Export started; do not restore this folder unless mani
 const digestFile = async (filename) => createHash("sha256").update(await readFile(filename)).digest("hex");
 const run = (command, commandArgs, env) => new Promise((resolve, reject) => {
   const child = spawn(command, commandArgs, { env, stdio: ["ignore", "ignore", "pipe"] });
-  let errorText = "";
-  child.stderr.on("data", (chunk) => { errorText += chunk.toString(); });
   child.once("error", reject);
-  child.once("exit", (code) => code === 0 ? resolve() : reject(new Error(`${command} failed with exit ${code}: ${errorText.slice(-2000)}`)));
+  child.once("exit", (code) => code === 0 ? resolve() : reject(new Error(`${command} failed with exit ${code}`)));
 });
 try {
   const pgpass = decodeURIComponent(db.password);
@@ -144,6 +142,6 @@ try {
   await unlink(partial);
   console.log(`PASS: backup snapshot completed; files=${files.length}; personal data was not printed`);
 } catch (error) {
-  console.error(`Backup incomplete; preserve ${snapshotDir} for operator review. ${error.message}`);
+  console.error(`Backup incomplete; preserve the partial snapshot for operator review. Error category: ${error.name ?? "unknown"}.`);
   process.exitCode = 1;
 }
