@@ -151,7 +151,7 @@ try {
   files.push({ path: "managed-hooks.list", bytes: (await stat(hookListPath)).size, sha256: await digestFile(hookListPath) });
   {
     const allUsers = initialUsers.map((u) => ({
-        id: u.id, email: u.email ?? null, phone: u.phone ?? null,
+        id: u.id, email: u.email?.trim() || null, phone: u.phone?.trim() || null,
         email_confirmed_at: u.email_confirmed_at ?? null,
         phone_confirmed_at: u.phone_confirmed_at ?? null,
         created_at: u.created_at, updated_at: u.updated_at,

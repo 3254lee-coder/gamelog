@@ -74,6 +74,10 @@ try {
 const users = JSON.parse(verifiedFiles.get("auth-users.json").toString("utf8"));
 const storage = JSON.parse(verifiedFiles.get("storage-manifest.json").toString("utf8"));
 fail(Array.isArray(users) && Array.isArray(storage.buckets) && Array.isArray(storage.objects), "malformed Auth or Storage manifest");
+for (const user of users) {
+  user.email = typeof user.email === "string" && user.email.trim() ? user.email.trim() : null;
+  user.phone = typeof user.phone === "string" && user.phone.trim() ? user.phone.trim() : null;
+}
 const ids = new Set();
 for (const user of users) {
   fail(typeof user.id === "string" && /^[0-9a-f-]{36}$/i.test(user.id) && !ids.has(user.id), "invalid or duplicate Auth UUID in snapshot");
