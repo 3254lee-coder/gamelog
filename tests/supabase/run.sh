@@ -27,6 +27,10 @@ set +a
 psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$root/tests/supabase/fixture.sql"
 for file in "$root"/supabase/migrations/*.sql; do psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$file"; done
 psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "create schema recovery_probe; create table recovery_probe.synthetic_records(id uuid primary key,payload jsonb not null)"
+# Supabase CLI normally records applied migration versions in this catalog.
+# The harness applies SQL files directly, so mirror its metadata with synthetic versions.
+psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text primary key, statements text[], name text)"
+psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "insert into supabase_migrations.schema_migrations(version) values ('001'),('002'),('003'),('004'),('005'),('006'),('007'),('008'),('009')"
 # Execute the operator-facing preflight only against this disposable loopback database.
 psql --dbname="$DB_URL" -X -qAt -v ON_ERROR_STOP=1 \
   -f "$root/supabase/migration_preflight.sql" > "$workdir/migration_preflight.json"
