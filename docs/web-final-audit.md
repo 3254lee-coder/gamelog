@@ -27,7 +27,7 @@
 
 개발 브랜치에는 합성 데이터 전용 복구 리허설이 추가됐다. GitHub Actions의 격리 로컬 Supabase 프로젝트에서 사용자 정의 DB 스키마/행을 CLI dump로 내보내고, 별도 새 프로젝트로 복원하며, 합성 Auth 사용자는 Admin API로 새 ID와 테스트 비밀번호를 부여해 재생성하고, Storage API로 합성 파일을 내려받아 비교한 뒤 새 프로젝트에 올려 바이트를 비교한다. 실행기는 loopback URL만 허용한다. 이로써 실제 운영 데이터를 읽거나 내보내지 않는다.
 
-**리허설 결과:** CI #78 성공. 첫 로컬 Supabase 스택에서 `recovery_probe` 합성 스키마/행을 CLI dump로 내보내고 새 두 번째 로컬 스택에 schema/data를 적용했다. Auth Admin API로 합성 계정 메타데이터를 재생성하고 Storage API로 합성 비공개 파일을 복원한 뒤 파일 바이트 비교 및 새 비밀번호 sign-in을 통과했다. 이는 합성 데이터의 격리 복원 증거다. Auth 비밀번호 해시, 기존 세션/JWT, 실제 ID/연결 관계의 완전 복원은 증명하지 않는다. Auth 사용자를 재생성하면 UUID가 바뀔 수 있어 DB 참조와 Storage 경로를 함께 매핑해야 한다. 운영 데이터의 실제 복원이나 RPO/RTO는 검증되지 않았다.
+**리허설 결과:** CI #78 성공. 첫 로컬 Supabase 스택에서 `recovery_probe` 합성 스키마/행을 CLI dump로 내보내고 새 두 번째 로컬 스택에 schema/data를 적용했다. Auth Admin API로 합성 계정 메타데이터를 새 ID와 임시 비밀번호로 재생성하고 Storage API 파일 복원/바이트 비교 및 임시 비밀번호 sign-in을 통과했다. 이는 합성 데이터의 격리 복원 증거다. 기존 Auth ID 지정 복원, Auth 비밀번호 해시, 세션/JWT, 실제 앱 FK 연결은 그 당시 CI #78에서 검증되지 않았다. 운영 데이터의 실제 복원이나 RPO/RTO는 검증되지 않았다.
 
 운영 복구 준비 권고:
 1. 앱 DB 스키마와 데이터는 정기적으로 CLI dump하여 별도 접근통제·암호화된 보관소에 저장한다. 비밀키와 실데이터를 Git 저장소/CI 로그/일반 workflow artifact에 넣지 않는다.
@@ -99,3 +99,29 @@ CI #73~#77은 통합 회귀 테스트에서 실패했다. #78 로그에서 원�
 7. **운영 담당과 복구 목표:** 권고는 탈퇴 실패 문의 담당자, 무료 범위에 맞는 백업 간격, 실측 복구 목표(RPO/RTO)를 정하고 합성 리허설 후 승인하는 것이다.
 
 현 시점 권고: **운영 배포/마이그레이션/자동 탈퇴 활성화는 보류.** CI #78~#80은 개발 브랜치 격리 검증이다. 운영 Storage 보호 함수 정의는 확인됐으나 운영 API 동작, 실제 운영 백업 및 복원, 사용자 정책 결정이 남아 있다. 운영자가 별도로 승인하기 전에는 어떤 운영 반영도 하지 않는다.
+
+
+## 2026-11-30 후속 정책·복구 검증 부록
+
+이 부록은 앞선 기록 중 탈퇴 요청 후 쓰기/세션 및 복구 범위 설명을 현재 개발 검증으로 갱신한다. 운영 DB/Auth/Storage는 조회·변경하지 않았다.
+
+### 보안·정책 검증
+
+- 제공된 운영 storage.protect_delete 정의는 supabase_storage_admin 소유, SECURITY DEFINER=false이며 storage.allow_delete_query가 정확히 true가 아니면 42501로 거부한다. 함수만으로 GUC 설정 권한자는 알 수 없다. 개발 CI에서 합성 객체의 직접 SQL DELETE 거부와 Storage API .remove 성공을 시험한다. 운영 API 호출이나 GUC true 우회는 하지 않는다. 권한 있는 DB role/RPC가 GUC를 설정할 수 있으면 우회 위험이 있으므로 운영 SQL/RPC에서는 GUC를 설정하지 않고 Storage API만 사용해야 한다.
+- 새 009은 pending 탈퇴 요청을 대기부터 데이터/Auth 프로필/Storage 쓰기 잠금으로 취급하고 회원의 요청 취소 권한을 제거한다. 탈퇴 요청 후 현재 브라우저는 로그아웃하고 완료/대기 안내를 보인다. CI에서 A의 데이터 쓰기, Storage 업로드, Auth metadata 수정 및 직접 요청 취소를 시도해 거부되는지 검사한다. 다른 기기의 기존 JWT 읽기 권한은 Auth 삭제 또는 JWT 만료까지 남을 수 있다.
+- GAMELOG reviews.user_id의 실제 운영 ON DELETE CASCADE 메타데이터를 합성 fixture에 반영했다. 탈퇴 합성 A가 Auth 삭제되면 해당 리뷰 행도 cascade로 삭제되는지 검사한다. 실제 리뷰 데이터는 조회하거나 지우지 않았다.
+- 운영정책 문서 버전은 2026-11-30이다. 탈퇴 데이터, anonymous placeholder, GAMELOG 리뷰 삭제, 차단과 비회원 공개, 신고 10건/시간, backup 목표를 맞췄다. 하루/30일은 아직 목표이며 실제 제공 보장이 아니다.
+
+### 복구 범위와 무료 절차
+
+Supabase Free는 자동 일일 백업이 제공되지 않는다. [Free 백업 FAQ](https://supabase.com/kb/faqs/platform/free-plan-backups). CLI DB dump는 관리형 Auth/Storage 스키마를 제외하고, Storage file bytes는 DB 백업에 들어가지 않는다. [DB backup guide](https://supabase.com/docs/guides/platform/backups), [Storage object download](https://supabase.com/docs/guides/storage/management/download-objects). 준비안은 승인 후 암호화 로컬 BitLocker, 매일 Task Scheduler, 30일 회전, 같은 시점 DB/Auth manifest/Storage files+SHA-256, 주기적 격리 복구다. 승인된 free offsite 저장소와 실제 운영 복구점은 아직 없다.
+
+CI 합성 복구는 Auth ID 2개, posts, parent/reply, GAMELOG review, tortoise/growth, 게시글/성장 사진을 두 개의 loopback Supabase 환경 사이에 복원한다. 지원 Auth Admin API의 createUser에 원래 UUID를 지정하여 합성 복구에서 같은 Auth ID를 재생성하고 FK·사진 경로·파일 바이트를 확인한다. 이 API가 실운영 복구에서도 동일하게 동작하는지/정책상 허용되는지, password hashes와 sessions 복원은 검증하지 않았다. UUID 지정이 실패하는 경우에는 crosswalk 경로가 필요하다. 실운영 복구와 RPO/RTO를 보장하지 않는다.
+
+탈퇴 자료가 백업에 최대 30일 남을 수 있으므로 목적, 적법한 보유 근거, 분리 저장, 접근자, 복구 후 탈퇴 재적용과 만료 파기 책임을 확정해야 한다. 개인정보 보호법 제21조는 목적 달성/보유기간 경과 자료의 파기와 법령상 별도 보존 자료의 분리 관리를 규정한다. [국가법령정보센터](https://www.law.go.kr/lsLinkProc.do?joNo=002100&lsClsCd=L&lsNm=%EA%B0%9C%EC%9D%B8%EC%A0%95%EB%B3%B4+%EB%B3%B4%ED%98%B8%EB%B2%95&mode=11). 문구와 백업 설계는 운영자 및 필요한 개인정보/법률 검토 후 확정한다.
+
+### 장애 대응 및 승인 판단
+
+탈퇴 장애 시 자동 처리를 끄고 pending 상태를 보존한다. Storage DB 테이블 직접 삭제나 GUC 우회를 하지 않는다. 소유권이 의심되는 파일은 멈춘다. 익명화 이후 오류는 원문을 복원하지 않고 같은 승인된 요청을 서버에서 재시도한다. 사진 일부가 이미 삭제되었을 수 있고 사이트 롤백으로 복구되지 않음을 사용자에게 안내한다. 상세 절차는 [탈퇴 운영 문서](./withdrawal.md).
+
+009은 managed auth.users에 UPDATE trigger를 추가하는 후보이므로, 별도 동등 환경에서 metadata update, 로그인/토큰 갱신, 탈퇴처리 간 호환성을 CI로 확인한다. 운영에는 적용하지 않았다. 최신 CI가 성공하면 개발 브랜치 코드 검토가 가능하지만 운영 배포 승인 상태는 아니다. 무료 자동 백업/안전한 원격 보관, 운영 Auth ID 보존, 실제 복구점, 법률 검토, 운영 Storage API 호출은 미확인/미실행이다. 운영 반영 전 checklist와 다섯 개 독립 승인 칸은 docs/operational-approval.md에 작성했다.

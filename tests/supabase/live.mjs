@@ -19,7 +19,7 @@ async function member(label) {
   const email=label+"-"+randomUUID()+"@example.test",password=randomUUID()+"Aa!";
   const {user}=ok(await admin.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{nickname:label}}));
   ok(await client.auth.signInWithPassword({email,password}));
-  return {client,id:user.id,email};
+  return {client,id:user.id,email,password};
 }
 const A=await member("fixture-a"), B=await member("fixture-b");
 for(const bucket of ["tortoise-growth-photos","tortoise-post-images"]) ok(await admin.storage.createBucket(bucket));
@@ -28,6 +28,8 @@ const gallery="tortoise-post-images",diary="tortoise-growth-photos";
 ok(await upload(A,gallery,"post.png"));ok(await upload(A,diary,"growth.png"));ok(await upload(B,gallery,"keep.png"));
 const post=ok(await A.client.from("tortoise_posts").insert({author_id:A.id,title:"A original",content:"A private text",image_paths:[A.id+"/post.png"]}).select().single());
 const bPost=ok(await B.client.from("tortoise_posts").insert({author_id:B.id,title:"B original",content:"B post remains",image_paths:[B.id+"/keep.png"]}).select().single());
+ok(await admin.from("reviews").insert({user_id:A.id,game_id:"withdrawal-probe",score:8,title:"합성 GAMELOG 리뷰",body:"회원 탈퇴 연쇄 삭제 검증용 합성 리뷰"}));
+const standaloneComment=ok(await admin.from("tortoise_comments").insert({author_id:A.id,post_id:bPost.id,nickname:"회원 A",content:"탈퇴 시 삭제되어야 하는 단독 댓글"}).select().single());
 assert.equal(ok(await A.client.rpc("increment_tortoise_post_view",{target_post_id:bPost.id})),1);
 const parent=ok(await A.client.from("tortoise_comments").insert({author_id:A.id,post_id:post.id,nickname:"회원 A",content:"parent"}).select().single());
 const reply=ok(await B.client.from("tortoise_comments").insert({author_id:B.id,post_id:post.id,parent_id:parent.id,nickname:"회원 B",content:"B reply"}).select().single());
@@ -184,6 +186,13 @@ console.log("PASS: post edit/delete ownership, like/unlike, browse search/popula
 
 const submit=()=>A.client.from("lt_withdrawals").insert({owner_id:A.id});
 ok(await submit());assert.equal((await submit()).error?.code,"23505");
+const pendingPost=await A.client.from("tortoise_posts").insert({author_id:A.id,title:"대기 중 쓰기",content:"차단되어야 합니다"});assertWithdrawalWriteBlocked(pendingPost);
+const pendingPhoto=await upload(A,gallery,"pending.png");assert.ok(pendingPhoto.error);
+const pendingProfile=await A.client.auth.updateUser({data:{nickname:"탈퇴 대기 중 변경"}});assert.ok(pendingProfile.error);
+const reloginClient=createClient(url,process.env.ANON_KEY,options);
+const blockedRelogin=await reloginClient.auth.signInWithPassword({email:A.email,password:A.password});assert.ok(blockedRelogin.error,"pending withdrawal must block a fresh login");
+const attemptedCancel=await A.client.from("lt_withdrawals").delete().eq("owner_id",A.id).select("owner_id");assert.deepEqual(attemptedCancel.data,[]);
+assert.equal(ok(await admin.from("lt_withdrawals").select("owner_id").eq("owner_id",A.id).single()).owner_id,A.id);
 const prematurePhotos=await admin.rpc("lt_withdrawal_photos",{member:A.id});
 assert.match(prematurePhotos.error?.message??"",/withdrawal privacy preparation required/);
 assert.equal(ok(await admin.auth.admin.getUserById(A.id)).user.id,A.id);
@@ -211,7 +220,7 @@ const activeSession=ok(await A.client.auth.getUser()).user;
 assert.equal(activeSession.id,A.id);
 function assertWithdrawalWriteBlocked(result) {
   assert.equal(result.error?.code,"P0001",result.error?.message);
-  assert.match(result.error?.message??"",/account withdrawal is in progress/i);
+  assert.match(result.error?.message??"",/account withdrawal is (in progress|pending)/i);
 }
 assertWithdrawalWriteBlocked(await A.client.from("tortoise_posts").insert({
   author_id:A.id,title:"late post",content:"must be blocked"
@@ -241,6 +250,7 @@ console.log("PASS: authenticated session remains valid during retry, but all gua
 const preparedPost=ok(await admin.from("tortoise_posts").select().eq("id",post.id).single());
 assert.equal(preparedPost.author_id,null);assert.equal(preparedPost.title,"탈퇴한 회원의 글");assert.equal(preparedPost.content,"작성자가 탈퇴하여 내용이 삭제되었습니다.");assert.deepEqual(preparedPost.image_paths,[]);
 const preparedComments=ok(await admin.from("tortoise_comments").select().eq("post_id",post.id));
+assert.deepEqual(ok(await admin.from("tortoise_comments").select("id").eq("id",standaloneComment.id)),[]);
 const preparedStub=preparedComments.find(c=>c.id===parent.id);assert.equal(preparedStub.author_id,null);assert.equal(preparedStub.nickname,"탈퇴한 회원");assert.equal(preparedStub.content,"탈퇴한 회원의 댓글입니다.");
 assert.deepEqual(preparedComments.find(c=>c.id===reply.id),reply);
 for(const table of ["tortoises","tortoise_growth_records"])assert.deepEqual(ok(await admin.from(table).select("id").eq("user_id",A.id)),[]);
@@ -279,6 +289,7 @@ assert.equal((await completed.json()).status,"complete");
 console.log("PASS: Next.js route preserves a pending account-delete failure, then completes safely on retry");
 const deleted=await admin.auth.admin.getUserById(A.id);
 assert.ok(deleted.error && (deleted.error.status===404 || deleted.error.code==="user_not_found"));
+assert.deepEqual(ok(await admin.from("reviews").select("id").eq("user_id",A.id)),[],"Auth deletion must cascade legacy GAMELOG review");
 assert.equal(ok(await admin.auth.admin.getUserById(B.id)).user.id,B.id);
 ok(await moderationAdmin.from("lt_withdrawals").insert({owner_id:adminUid}));
 const adminWithdrawal=await requestWithdrawal(moderationAdmin,adminUid);
@@ -297,4 +308,4 @@ for(const bucket of [gallery,diary])assert.deepEqual(ok(await admin.storage.from
 assert.ok((await admin.storage.from(gallery).download(B.id+"/keep.png")).data);
 assert.ok((await admin.storage.from(gallery).download(A.id+"/post.png")).error);
 assert.ok((await admin.storage.from(diary).download(A.id+"/growth.png")).error);
-console.log("PASS: real Auth admin deletion, B reply and photo, tombstones, personal data cleanup, retry and upload guard.");
+console.log("PASS: real Auth admin deletion, B reply/photo preservation, tombstones, GAMELOG review cascade, personal cleanup and retry.");

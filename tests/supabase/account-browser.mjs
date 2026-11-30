@@ -92,6 +92,17 @@ try {
     assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
 
+  const withdrawEmail="withdraw-browser-"+randomUUID()+"@example.test",withdrawPassword=randomUUID()+"Aa!";
+  const withdrawCreated=await admin.auth.admin.createUser({email:withdrawEmail,password:withdrawPassword,email_confirm:true,user_metadata:{nickname:"탈퇴화면검증"}});
+  if(withdrawCreated.error)throw withdrawCreated.error;
+  const withdrawPage=await browser.newPage({viewport:{width:390,height:844}});
+  await withdrawPage.route(base+"/api/account/withdrawal",route=>route.fulfill({status:202,contentType:"application/json",body:JSON.stringify({status:"queued"})}));
+  await withdrawPage.goto(base+"/login");await withdrawPage.locator("input[type=email]").fill(withdrawEmail);await withdrawPage.locator("input[type=password]").fill(withdrawPassword);await withdrawPage.locator('button[type=submit]').click();await withdrawPage.waitForURL(base+"/my");
+  await withdrawPage.getByLabel("탈퇴 요청 본인 확인").fill(withdrawPassword);withdrawPage.once("dialog",dialog=>dialog.accept());await withdrawPage.getByRole("button",{name:"탈퇴 요청"}).click();
+  await withdrawPage.waitForURL(base+"/login?withdrawal=pending");await withdrawPage.getByText(/탈퇴 요청이 접수되었습니다/).waitFor();
+  const stillExists=await admin.auth.admin.getUserById(withdrawCreated.data.user.id);if(stillExists.error)throw stillExists.error;
+  await withdrawPage.close();
+
   await mobile.goto(base+"/admin");
   await mobile.getByText("접근 권한이 없습니다").waitFor();
   const dashboardAdminId="5226f8c2-84ca-4189-b2a1-3a569bd3205c";

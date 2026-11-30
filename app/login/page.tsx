@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -18,7 +18,7 @@ import { getSupabase } from "@/lib/supabase";
 
 type Mode = "login" | "signup";
 
-const POLICY_VERSION = "2026-11-25";
+const POLICY_VERSION = "2026-11-30";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -26,6 +26,11 @@ export default function LoginPage() {
   const [nickname, setNickname] = useState("");
   const [mode, setMode] = useState<Mode>("login");
   const [message, setMessage] = useState("");
+  useEffect(() => {
+    const status = new URLSearchParams(window.location.search).get("withdrawal");
+    if (status === "pending") setMessage("탈퇴 요청이 접수되었습니다. 처리 중에는 다시 로그인하거나 데이터를 변경할 수 없습니다.");
+    if (status === "complete") setMessage("회원 탈퇴가 완료되었습니다.");
+  }, []);
   const [busy, setBusy] = useState(false);
 
   const [termsAgreed, setTermsAgreed] = useState(false);

@@ -162,28 +162,22 @@ export function AccountSafety() {
         setMsg("요청하지 못했습니다. 다시 시도해 주세요.");
         return;
       }
-      setMsg("탈퇴 요청이 접수되었습니다.");
+      let complete = false;
       if (auth.data.session) {
         try {
           const response = await fetch("/api/account/withdrawal", {
             method: "POST",
-            headers: {
-              Authorization: `Bearer ${auth.data.session.access_token}`,
-            },
+            headers: { Authorization: `Bearer ${auth.data.session.access_token}` },
           });
-          if (
-            response.status === 200 &&
-            (await response.json()).status === "complete"
-          ) {
-            await db.auth.signOut({ scope: "local" });
-            window.location.assign("/login?withdrawn=1");
-            return;
-          }
+          const result = await response.json().catch(() => null);
+          complete = response.ok && result?.status === "complete";
         } catch {
-          // The verified request has already been saved.
+          // The durable request is already recorded; keep the browser signed out.
         }
       }
-      setMsg("탈퇴 요청을 접수했습니다. 남은 처리는 운영자가 확인합니다.");
+      await db.auth.signOut({ scope: "local" });
+      window.location.assign(complete ? "/login?withdrawal=complete" : "/login?withdrawal=pending");
+      return;
     } finally {
       setPassword("");
       setBusy(false);

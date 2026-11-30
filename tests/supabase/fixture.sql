@@ -1,9 +1,8 @@
-create schema recovery_probe;
-create table recovery_probe.synthetic_records(id uuid primary key, payload jsonb not null);
 
 -- Disposable local test project only. Auth and Storage are supplied by Supabase.
 create table public.tortoise_posts(id uuid primary key default gen_random_uuid(),author_id uuid not null references auth.users,title text not null,content text not null,image_paths text[] not null default '{}');
 create table public.tortoise_comments(id uuid primary key default gen_random_uuid(),post_id uuid not null references public.tortoise_posts on delete cascade,parent_id uuid references public.tortoise_comments on delete cascade,author_id uuid references auth.users,nickname text not null,content text not null);
+create table public.reviews(id uuid primary key,user_id uuid not null references auth.users(id) on delete cascade,game_id text not null,score numeric(3,1) not null,title text not null,body text not null,created_at timestamptz not null default now(),updated_at timestamptz not null default now(),constraint reviews_user_id_game_id_key unique(user_id,game_id),constraint reviews_body_check check(char_length(trim(body)) between 10 and 5000));
 create table public.tortoise_notifications(id uuid primary key default gen_random_uuid(),recipient_id uuid references auth.users on delete cascade,post_id uuid references public.tortoise_posts on delete cascade,post_title text,read_at timestamptz);
 create table public.tortoise_pinned_posts(post_id uuid primary key references public.tortoise_posts on delete cascade);
 create table public.tortoises(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users on delete cascade,name text);

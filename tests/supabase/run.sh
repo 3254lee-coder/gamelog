@@ -26,6 +26,7 @@ set +a
 
 psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$root/tests/supabase/fixture.sql"
 for file in "$root"/supabase/migrations/*.sql; do psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$file"; done
+psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "create schema recovery_probe; create table recovery_probe.synthetic_records(id uuid primary key,payload jsonb not null)"
 psql --dbname="$DB_URL" -X -c "notify pgrst, 'reload schema'"
 sleep 2
 # Compile the same browser configuration used by the application, with this stack's public key.
@@ -36,6 +37,9 @@ for attempt in {1..40}; do
   if curl -fsS http://127.0.0.1:3218/login -o /dev/null; then break; fi
   sleep 1
 done
+API_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" node "$root/tests/supabase/storage-protection.mjs" prepare
+psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "DO \$probe\$ BEGIN BEGIN DELETE FROM storage.objects WHERE bucket_id='tortoise-post-images' AND name='storage-protect-probe/direct-delete.txt'; RAISE EXCEPTION 'direct SQL deletion unexpectedly succeeded'; EXCEPTION WHEN SQLSTATE '42501' THEN RAISE NOTICE 'PASS: storage.protect_delete denied direct SQL deletion'; END; END \$probe\$;"
+API_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" node "$root/tests/supabase/storage-protection.mjs" cleanup
 if ! node "$root/tests/supabase/live.mjs"; then
   cat "$workdir/web.log"
   exit 1
@@ -62,6 +66,12 @@ restore_workdir="$(mktemp -d)"
   set -a
   source <(supabase status -o env)
   set +a
+  [[ "$API_URL" == http://127.0.0.1:54321 || "$API_URL" == http://localhost:54321 ]]
+  [[ "$DB_URL" == *@127.0.0.1:54322/postgres || "$DB_URL" == *@localhost:54322/postgres ]]
+  psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$root/tests/supabase/fixture.sql"
+  for file in "$root"/supabase/migrations/*.sql; do psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$file"; done
+  psql --dbname="$DB_URL" -X -c "notify pgrst, 'reload schema'"
+  sleep 2
   psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$workdir/recovery-backup/schema.sql"
   psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$workdir/recovery-backup/data.sql"
   API_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
