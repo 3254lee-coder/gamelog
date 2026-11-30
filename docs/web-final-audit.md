@@ -158,3 +158,7 @@ CI #82~#87의 실패는 새 테스트의 임시 버킷 충돌, fixture 기본 �
 6. 약관/개인정보 문서와 가입 버전은 2026-11-30으로 맞췄다. 기존 회원에게 개정 고지/재동의가 필요한지, 백업 중 개인정보 보관 근거와 분리보관/파기 절차는 운영자가 확정하고 필요한 개인정보·법률 검토를 받아야 한다.
 
 **최종 의견:** 개발 브랜치의 기술 검증은 #88 통과. 코드 검토와 승인 요청은 가능하지만 운영 migration/main merge/배포/자동 탈퇴 활성화는 아직 보류한다. 무료 운영 백업·실제 복구점, 운영 Auth/Storage 동등 환경 검증, 개인정보 백업 보유 정책과 담당자가 확정되어야 한다. 승인 체크와 서명 칸은 docs/operational-approval.md에 있다.
+
+### 운영 스키마 사전점검 SQL
+
+기존 `migration_preflight` JSON 원본을 확보하지 못해 [읽기 전용 SQL](../supabase/migration_preflight.sql)을 추가했다. Supabase SQL Editor에서 운영자가 실행할 수 있도록 transaction을 `READ ONLY`로 열고, 001~009 관련 테이블/컬럼/RLS/FK/인덱스/trigger 식별자·함수 보안 속성/role 권한/Storage bucket 설정/적용된 마이그레이션 버전만 JSON으로 반환한다. Auth 회원 행, 이메일, 비밀번호·비밀키, Storage object 이름·경로, 리뷰 내용과 `storage.protect_delete()` 본문은 조회하지 않는다. CI에서는 같은 SQL을 합성 loopback DB에 실행해 JSON 형식과 필요한 metadata만 검사한다. 그 결과는 운영 호환성 증거가 아니며, 운영 SQL 실행 및 결과 검토는 아직 남아 있다.

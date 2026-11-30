@@ -35,6 +35,7 @@ CI 결과: https://github.com/3254lee-coder/gamelog/actions/runs/46336435882
 
 - [ ] dev 브랜치 코드 review 및 최신 통합 CI 성공
 - [ ] 001~009 파일과 순서, 운영 RLS/FK/RPC/trigger/Storage 정책 재대조
+- [ ] `supabase/migration_preflight.sql`을 운영 SQL Editor에서 읽기 전용으로 실행하고 JSON 결과와 001~009 호환성 검토
 - [ ] 관리자 UID 일치 확인. 비밀키/회원 행/실제 사진을 로그에 출력하지 않음
 - [ ] 운영과 분리된 동등 Supabase에 migration 적용. 009 Auth update/login/refresh, pending write lock, Storage API delete 및 withdrawal retry 검증
 - [ ] 승인된 DB/Auth/Storage backup 생성. 파일 SHA-256 확인. 별도 테스트 환경 restore에서 참조와 로그인 재설정 확인

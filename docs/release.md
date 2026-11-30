@@ -6,6 +6,8 @@
 
 운영 DB, 실제 Auth·Storage, main, Vercel은 이 작업에서 변경하지 않는다. 자동 탈퇴도 활성화하지 않는다. 009은 운영 승인 후 적용할 마이그레이션 후보다.
 
+001~009을 운영과 대조할 때는 [읽기 전용 migration preflight SQL](../supabase/migration_preflight.sql)을 Supabase SQL Editor에서 실행한다. 이 SQL은 운영 행·비밀키·사진 경로 및 `storage.protect_delete()` 함수 본문을 읽지 않는다. 출력된 metadata JSON을 검토하기 전에는 최종 호환 판정을 완료로 표시하지 않는다.
+
 ## 개발 검증
 
 GitHub Actions 격리 Supabase에서 001~009, 웹 빌드와 타입 검사, 게시글/댓글/답글/좋아요, 자동 알림, 검색·정렬·페이지네이션, 성장 기록·사진, 관리자/회원 권한, 차단·비회원 열람, 신고 제한, 탈퇴 실패·재시도·중복·동시 사진 업로드를 검증한다. 합성 A의 GAMELOG 리뷰가 Auth 삭제 시 cascade 되는지, 요청 대기 단계의 DB·Auth·Storage 쓰기 거부 및 로그아웃 화면도 검증한다.

@@ -6,6 +6,7 @@ on:
       - '.github/workflows/withdrawal-integration.yml'
       - 'tests/supabase/**'
       - 'supabase/migrations/**'
+      - 'supabase/migration_preflight.sql'
       - 'lib/withdrawal-runner.mjs'
       - 'app/api/account/withdrawal/**'
       - 'docs/web-final-audit.md'
