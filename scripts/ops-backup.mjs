@@ -24,7 +24,6 @@ const testLoopback = has("--allow-loopback-test");
 const execute = has("--execute");
 const iso = new Date().toISOString().replaceAll(":", "").replaceAll("-", "");
 const loopbackHosts = new Set(["127.0.0.1", "localhost"]);
-const fail = (message) => { throw new Error(message); };
 
 assert.ok(ref && /^[a-z0-9]{20}$/.test(ref), "--project-ref is required");
 assert.ok(root, "BACKUP_ROOT is required");
@@ -67,7 +66,7 @@ const partial = path.join(snapshotDir, "INCOMPLETE");
 await writeFile(partial, "Export started; do not restore this folder unless manifest.json exists.\n", { mode: 0o600 });
 const digestFile = async (filename) => createHash("sha256").update(await readFile(filename)).digest("hex");
 const run = (command, commandArgs, env) => new Promise((resolve, reject) => {
-  const child = spawn(command, commandArgs, { env, stdio: ["ignore", "ignore", "pipe"] });
+  const child = spawn(command, commandArgs, { env, stdio: "ignore" });
   child.once("error", reject);
   child.once("exit", (code) => code === 0 ? resolve() : reject(new Error(`${command} failed with exit ${code}`)));
 });
