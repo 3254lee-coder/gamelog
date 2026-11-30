@@ -2,8 +2,9 @@
 
 작성일: 2026-11-30
 검토 대상: 3254lee-coder/gamelog / `dev/web-readiness`
-검증 코드 SHA: `56fd70bab0c197c6f328230b74ddc57ebcfc1ead`
-통합 CI #94: 성공 — https://github.com/3254lee-coder/gamelog/actions/runs/46338630781
+기능 코드 검증 SHA: `dabd4606d6575e137adfc655e17f23f70f6eee06`
+기능 회귀·preflight CI #98: 성공 — https://github.com/3254lee-coder/gamelog/actions/runs/46339204399
+브랜치 최신 감사문서 및 CI 상태: [최종 감사 기록](./web-final-audit.md) 참조
 
 이 요청서는 승인 검토용이다. 운영 DB/Auth/Storage, 실제 회원, `main`, Vercel 운영 배포에는 접근하거나 변경하지 않았다. 자동 탈퇴도 활성화하지 않았다.
 
@@ -19,7 +20,7 @@
 
 ## 개발 브랜치 검증
 
-CI #94는 production-shaped fixture에 001~009를 적용한 격리 로컬 Supabase(Auth, PostgREST, Storage API)에서 통과했다. 직접 Storage SQL DELETE 거부 및 Storage API 삭제, pending 단계의 앱/Auth/Storage 쓰기 제한, GAMELOG 리뷰/알림/관리자 고정/사진 삭제 잠금, Storage 실패 후 안전 재시도, 다른 회원 답글·사진 보존, 검색·정렬·페이지네이션 및 관리자 분리를 확인했다.
+CI #97~#98은 production-shaped fixture에 001~009를 적용한 격리 로컬 Supabase(Auth, PostgREST, Storage API)에서 통과했다. 직접 Storage SQL DELETE 거부 및 Storage API 삭제, pending 단계의 앱/Auth/Storage 쓰기 제한, GAMELOG 리뷰/알림/관리자 고정/사진 삭제 잠금, Storage 실패 후 안전 재시도, 다른 회원 답글·사진 보존, 검색·정렬·페이지네이션 및 관리자 분리를 확인했다.
 
 두 개의 별도 loopback 프로젝트 사이 합성 복구에서 A/B 사용자 UUID, 게시글·부모 댓글·다른 회원 답글, GAMELOG 리뷰, 거북이·성장기록, 사진 경로와 파일 SHA-256을 확인했다. 이는 운영 데이터를 백업하거나 운영과 동일한 Auth 설정에서 복구한 결과가 아니다.
 
@@ -42,9 +43,9 @@ CI #94는 production-shaped fixture에 001~009를 적용한 격리 로컬 Supaba
 
 ## 운영 승인 전 체크리스트
 
-- [ ] 개발 코드와 최신 CI 확인 (현재 검증: SHA `56fd70b`, CI #94)
+- [x] 기능 코드와 격리 CI 확인 (SHA `dabd460`, CI #98). 현재 브랜치의 문서 전용 후속 변경 CI는 [최종 감사 기록](./web-final-audit.md)에서 최신 상태 확인
 - [ ] 사용자 정책 외 위 운영 결정에 답변하고 개인정보/법률 검토 완료
-- [ ] 001~009와 제공된 운영 RLS/FK/RPC/trigger/Storage 메타데이터 재대조
+- [ ] 사용자가 Supabase SQL Editor에서 `supabase/migration_preflight.sql`을 실행하고 JSON을 전달한 뒤 001~009와 운영 RLS/FK/RPC/trigger/Storage metadata 대조 (현재 JSON 미확보)
 - [ ] 실제 운영 메타데이터와 동등한 분리 Supabase 프로젝트에서 마이그레이션·Auth·Storage API를 재검증
 - [ ] 승인된 운영 백업/manifest를 만들고 해시 검증 및 복구 확인
 - [ ] 암호화·접근제한·30일 파기·복구 후 탈퇴 재적용·실패 감시 책임 확정
