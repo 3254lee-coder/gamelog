@@ -16,6 +16,22 @@ create policy comments_public_read on public.tortoise_comments for select to aut
 create policy own_comments on public.tortoise_comments for insert to authenticated with check(author_id=auth.uid());
 grant select,insert on public.tortoise_posts,public.tortoise_comments to authenticated;
 grant all on all tables in schema public to service_role;
+alter table public.reviews enable row level security;
+create policy reviews_public_read on public.reviews for select to anon,authenticated using(true);
+create policy reviews_own_insert on public.reviews for insert to authenticated with check(user_id=auth.uid());
+create policy reviews_own_update on public.reviews for update to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
+create policy reviews_own_delete on public.reviews for delete to authenticated using(user_id=auth.uid());
+grant select on public.reviews to anon,authenticated;
+grant insert,update,delete on public.reviews to authenticated;
+
+alter table public.tortoise_pinned_posts enable row level security;
+create policy pinned_public_read on public.tortoise_pinned_posts for select to anon,authenticated using(true);
+create policy pinned_admin_insert on public.tortoise_pinned_posts for insert to authenticated
+  with check((select auth.uid())='5226f8c2-84ca-4189-b2a1-3a569bd3205c'::uuid);
+create policy pinned_admin_delete on public.tortoise_pinned_posts for delete to authenticated
+  using((select auth.uid())='5226f8c2-84ca-4189-b2a1-3a569bd3205c'::uuid);
+grant select on public.tortoise_pinned_posts to anon,authenticated;
+grant insert,delete on public.tortoise_pinned_posts to authenticated;
 create policy fixture_upload on storage.objects for insert to authenticated with check (bucket_id in ('tortoise-growth-photos','tortoise-post-images') and (storage.foldername(name))[1]=auth.uid()::text);
 
 -- Failure injection, local fixture only. Exercise Storage's real DELETE endpoint.
