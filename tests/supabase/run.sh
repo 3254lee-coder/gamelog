@@ -67,11 +67,11 @@ API_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
 mkdir -p "$workdir/ops-backup"
 API_URL="$API_URL" SUPABASE_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
   SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
-  BACKUP_ROOT="$workdir/ops-backup" \
+  BACKUP_ROOT="$workdir/ops-backup" LT_BACKUP_DOCKER_CLIENT=true \
   node "$root/scripts/ops-backup.mjs" --execute --allow-loopback-test --project-ref abcdefghijklmnopqrst
 backup_dir="$(find "$workdir/ops-backup" -mindepth 1 -maxdepth 1 -type d -name 'lt-backup-*' -print -quit)"
 [[ -n "$backup_dir" && -f "$backup_dir/manifest.json" && -f "$backup_dir/public.dump" && -f "$backup_dir/auth-users.json" && -f "$backup_dir/storage-manifest.json" ]]
-pg_restore --list "$backup_dir/public.dump" >/dev/null
+docker run --rm --volume "$backup_dir:/backup" postgres:17 pg_restore --list /backup/public.dump >/dev/null
 node -e 'const fs=require("node:fs"),crypto=require("node:crypto"),assert=require("node:assert/strict"),p=process.argv[1],m=JSON.parse(fs.readFileSync(p+"/manifest.json","utf8")),s=JSON.parse(fs.readFileSync(p+"/storage-manifest.json","utf8"));assert.equal(m.format,"like-turtle-backup-v1");assert.ok(m.files.some(f=>f.path==="public.dump"&&f.bytes>0));assert.ok(m.files.some(f=>f.path==="auth-users.json"));assert.ok(m.files.some(f=>f.path==="storage-manifest.json"));for(const o of s.objects){const b=fs.readFileSync(p+"/storage/"+o.bucket+"/"+o.path);assert.equal(b.length,o.bytes);assert.equal(crypto.createHash("sha256").update(b).digest("hex"),o.sha256)}' "$backup_dir"
 echo "PASS: guarded backup exporter captured loopback DB, Auth manifest and Storage bytes with SHA-256 checks"
 
