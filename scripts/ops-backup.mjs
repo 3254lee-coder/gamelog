@@ -3,7 +3,7 @@
 // confirmation and a BitLocker-protected Windows volume. CI may opt into loopback only.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
@@ -43,6 +43,8 @@ if (!execute) {
   console.log(JSON.stringify({ mode: "plan-only", projectRef: ref, loopback: isLoopback, root, includes: ["public schema/data dump", "Auth user manifest", "Storage bucket settings and object bytes", "SHA-256 file manifest"] }));
   process.exit(0);
 }
+const pgDumpCheck = spawnSync("pg_dump", ["--version"], { stdio: "ignore" });
+assert.equal(pgDumpCheck.status, 0, "pg_dump is required; install PostgreSQL client tools before exporting");
 if (!isLoopback) {
   assert.equal(process.platform, "win32", "production export is currently restricted to Windows");
   const volume = path.parse(path.resolve(root)).root;
