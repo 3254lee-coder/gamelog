@@ -80,6 +80,12 @@ const queuedReport=ok(await moderationAdmin.from("lt_reports").select("id,status
 assert.equal(queuedReport.status,"pending");
 assert.equal(ok(await moderationAdmin.from("lt_reports").update({status:"resolved"}).eq("id",queuedReport.id).select("status").single()).status,"resolved");
 
+ok(await admin.from("lt_withdrawals").insert({owner_id:adminUid}));
+const pendingAdminPin=await moderationAdmin.from("tortoise_pinned_posts").insert({post_id:bPost.id});
+assertWithdrawalWriteBlocked(pendingAdminPin);
+ok(await admin.from("lt_withdrawals").delete().eq("owner_id",adminUid));
+console.log("PASS: pending administrator cannot mutate pinned notices");
+
 const blockedAdminAccountDelete=await admin.auth.admin.deleteUser(adminUid);
 assert.ok(blockedAdminAccountDelete.error);
 assert.equal(ok(await admin.auth.admin.getUserById(adminUid)).user.id,adminUid);
@@ -196,6 +202,21 @@ assert.equal(ok(await admin.from("lt_withdrawals").select("owner_id").eq("owner_
 const prematurePhotos=await admin.rpc("lt_withdrawal_photos",{member:A.id});
 assert.match(prematurePhotos.error?.message??"",/withdrawal privacy preparation required/);
 assert.equal(ok(await admin.auth.admin.getUserById(A.id)).user.id,A.id);
+
+const pendingRead=await A.client.from("tortoise_notifications").update({read_at:null})
+  .eq("id",notice.id).eq("recipient_id",A.id);
+assertWithdrawalWriteBlocked(pendingRead);
+const pendingReviewInsert=await A.client.from("reviews").insert({
+  user_id:A.id,game_id:"pending-review-probe",score:7,title:"대기 중 리뷰",body:"대기 중에는 새 리뷰를 작성할 수 없습니다."
+});
+assertWithdrawalWriteBlocked(pendingReviewInsert);
+const pendingReviewUpdate=await A.client.from("reviews").update({title:"대기 중 수정"})
+  .eq("user_id",A.id).eq("game_id","withdrawal-probe");
+assertWithdrawalWriteBlocked(pendingReviewUpdate);
+const pendingPhotoDelete=await A.client.storage.from(gallery).remove([A.id+"/post.png"]);
+assert.ok(pendingPhotoDelete.error,"pending member photo deletion must be blocked");
+assert.ok((await admin.storage.from(gallery).download(A.id+"/post.png")).data,"blocked delete must preserve the object");
+console.log("PASS: pending withdrawal blocks notification, GAMELOG review and Storage delete writes");
 console.log("PASS: photo inventory is denied before privacy preparation");
 
 const C=await member("fixture-admin-delete");
