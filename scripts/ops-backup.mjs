@@ -77,7 +77,7 @@ try {
   const dbName = decodeURIComponent(db.pathname.slice(1));
   const dumpPath = path.join(snapshotDir, "public.dump");
   const dbEnv = { ...process.env, PGPASSWORD: pgpass, PGSSLMODE: isLoopback ? "disable" : "require" };
-  await run("pg_dump", ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--schema=public", "--no-owner", "--no-acl", "--file", dumpPath], dbEnv);
+  await run("pg_dump", ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--schema=public", "--schema=supabase_migrations", "--no-owner", "--no-acl", "--file", dumpPath], dbEnv);
   const files = [{ path: "public.dump", bytes: (await stat(dumpPath)).size, sha256: await digestFile(dumpPath) }];
   {
     const admin = createClient(api.origin, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
