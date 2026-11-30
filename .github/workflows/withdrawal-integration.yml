@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/withdrawal-integration.yml'
       - 'tests/supabase/**'
+      - 'scripts/ops-backup.mjs'
       - 'supabase/migrations/**'
       - 'supabase/migration_preflight.sql'
       - 'lib/withdrawal-runner.mjs'
