@@ -24,7 +24,7 @@ revoke all on function public.lt_deny_pending_withdrawal_write() from public,ano
 do $$
 declare table_name text;
 begin
-  foreach table_name in array array['tortoise_posts','tortoise_comments','tortoises','tortoise_growth_records','tortoise_post_likes','lt_reports','lt_blocks'] loop
+  foreach table_name in array array['tortoise_posts','tortoise_comments','tortoise_notifications','tortoise_pinned_posts','tortoise_growth_records','tortoise_post_likes','reviews','lt_reports','lt_blocks'] loop
     execute format('create trigger lt_deny_pending_withdrawal_write before insert or update or delete on public.%I for each row execute function public.lt_deny_pending_withdrawal_write()',table_name);
   end loop;
 end;
@@ -34,7 +34,10 @@ create function public.lt_deny_pending_photo_write() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare member_text text;
 begin
-  if auth.role()='service_role' then return new; end if;
+  if auth.role()='service_role' then
+    if tg_op='DELETE' then return old; end if;
+    return new;
+  end if;
   if tg_op<>'DELETE' and new.bucket_id in ('tortoise-growth-photos','tortoise-post-images') then
     member_text:=split_part(new.name,'/',1);
     if member_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -42,7 +45,7 @@ begin
       raise exception 'account withdrawal is pending';
     end if;
   end if;
-  if tg_op='UPDATE' and old.bucket_id in ('tortoise-growth-photos','tortoise-post-images') then
+  if tg_op in ('UPDATE','DELETE') and old.bucket_id in ('tortoise-growth-photos','tortoise-post-images') then
     member_text:=split_part(old.name,'/',1);
     if member_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
        and exists(select from public.lt_withdrawals where owner_id=member_text::uuid) then
@@ -54,7 +57,7 @@ begin
 end;
 $$;
 revoke all on function public.lt_deny_pending_photo_write() from public,anon,authenticated;
-create trigger lt_deny_pending_photo_write before insert or update on storage.objects
+create trigger lt_deny_pending_photo_write before insert or update or delete on storage.objects
 for each row execute function public.lt_deny_pending_photo_write();
 
 create function public.lt_deny_pending_auth_update() returns trigger
