@@ -2,9 +2,9 @@
 
 작성일: 2026-11-30
 검토 대상: 3254lee-coder/gamelog / `dev/web-readiness`
-기능 코드 검증 SHA: `dabd4606d6575e137adfc655e17f23f70f6eee06`
-기능 회귀·preflight CI #98: 성공 — https://github.com/3254lee-coder/gamelog/actions/runs/46339204399
-브랜치 최신 감사문서 및 CI 상태: [최종 감사 기록](./web-final-audit.md) 참조
+기능 회귀·preflight CI #98: 성공 — SHA `dabd4606d6575e137adfc655e17f23f70f6eee06`
+최신 개발 HEAD `a9757efff1d649b006897f761a3f62d7f57f4cc3`, CI #101 성공 — https://github.com/3254lee-coder/gamelog/actions/runs/46340438969
+브랜치의 001~009 적용·합성 복구·최종 검증은 [최종 감사 기록](./web-final-audit.md)을 참조
 
 이 요청서는 승인 검토용이다. 운영 DB/Auth/Storage, 실제 회원, `main`, Vercel 운영 배포에는 접근하거나 변경하지 않았다. 자동 탈퇴도 활성화하지 않았다.
 
@@ -45,7 +45,8 @@ CI #97~#98은 production-shaped fixture에 001~009를 적용한 격리 로컬 Su
 
 - [x] 기능 코드와 격리 CI 확인 (SHA `dabd460`, CI #98). 현재 브랜치의 문서 전용 후속 변경 CI는 [최종 감사 기록](./web-final-audit.md)에서 최신 상태 확인
 - [ ] 사용자 정책 외 위 운영 결정에 답변하고 개인정보/법률 검토 완료
-- [ ] 사용자가 Supabase SQL Editor에서 `supabase/migration_preflight.sql`을 실행하고 JSON을 전달한 뒤 001~009와 운영 RLS/FK/RPC/trigger/Storage metadata 대조 (현재 JSON 미확보)
+- [x] 사용자가 제공한 운영 catalog JSON과 `validate_tortoise_reply()`, `storage.protect_delete()` 원문을 baseline으로 사용. 포함 범위: 기존 reviews/tortoise 스키마·RLS/FK/제약·정책/권한·RPC/trigger·버킷.
+- [ ] 기존 자료에 없는 `lt_*` 마이그레이션 오브젝트 및 운영 적용 버전 이력만 보완하는 read-only preflight 실행/검토. Supabase plugin 연결과 조회 프로젝트 확인이 없으면 사용자 직접 실행을 요청하지 않고 이 항목을 미검증으로 유지
 - [ ] 실제 운영 메타데이터와 동등한 분리 Supabase 프로젝트에서 마이그레이션·Auth·Storage API를 재검증
 - [ ] 승인된 운영 백업/manifest를 만들고 해시 검증 및 복구 확인
 - [ ] 암호화·접근제한·30일 파기·복구 후 탈퇴 재적용·실패 감시 책임 확정
