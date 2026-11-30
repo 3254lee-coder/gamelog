@@ -71,10 +71,20 @@ SELECT jsonb_pretty(jsonb_build_object(
   'database_version', current_setting('server_version'),
   'database_version_num', current_setting('server_version_num'),
   'migration_history_catalog_present', to_regclass('supabase_migrations.schema_migrations') IS NOT NULL,
-  'applied_migration_versions', coalesce((
-    SELECT jsonb_agg(version::text ORDER BY version::text)
-    FROM supabase_migrations.schema_migrations
-  ),'[]'::jsonb),
+  'applied_migration_versions', CASE
+    WHEN to_regclass('supabase_migrations.schema_migrations') IS NULL THEN '[]'::jsonb
+    ELSE coalesce((
+      SELECT jsonb_agg(m.version ORDER BY m.version)
+      FROM XMLTABLE(
+        '/table/row'
+        PASSING query_to_xml(
+          'SELECT version::text FROM supabase_migrations.schema_migrations ORDER BY version',
+          true, false, ''
+        )
+        COLUMNS version text PATH 'version'
+      ) AS m
+    ),'[]'::jsonb)
+  END,
   'roles', coalesce((
     SELECT jsonb_agg(jsonb_build_object(
       'name',rolname,'superuser',rolsuper,'inherit',rolinherit,
