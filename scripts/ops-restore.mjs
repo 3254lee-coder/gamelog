@@ -116,10 +116,23 @@ for (const bucket of storage.buckets) {
 const dbPassword = decodeURIComponent(db.password);
 const databaseName = decodeURIComponent(db.pathname.slice(1));
 const pgEnv = { ...process.env, PGPASSWORD: dbPassword, PGSSLMODE: "disable" };
-const run = (command, commandArgs, env) => new Promise((resolve, reject) => {
-  const child = spawn(command, commandArgs, { env, stdio: "ignore" });
+const run = (command, commandArgs, env, label = command) => new Promise((resolve, reject) => {
+  const child = spawn(command, commandArgs, { env, stdio: ["ignore", "ignore", "pipe"] });
+  let stderr = "";
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk) => { stderr += chunk; });
   child.once("error", reject);
-  child.once("exit", (code) => code === 0 ? resolve() : reject(new Error(`${command} failed with exit ${code}`)));
+  child.once("exit", (code) => {
+    if (code === 0) return resolve();
+    const diagnostic = stderr.split(/\r?\n/)
+      .filter((line) => /(?:pg_restore: error:|(?:ERROR|FATAL):)/i.test(line))
+      .map((line) => line
+        .replace(/\b[0-9a-f]{8}-[0-9a-f-]{27}\b/gi, "[uuid]")
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+        .replace(/(?:DETAIL|CONTEXT|STATEMENT):.*$/i, "[details omitted]")
+        .replace(/(invalid input syntax for type [^:]+:)\s*['\"][^'\"]*['\"]/i, "$1 [value omitted]"));
+    reject(new Error(`${label} failed with exit ${code}${diagnostic.length ? `: ${diagnostic.join(" | ")}` : ""}`));
+  });
 });
 const runCapture = (command, commandArgs, env) => new Promise((resolve, reject) => {
   const child = spawn(command, commandArgs, { env, stdio: ["ignore", "pipe", "ignore"] });
@@ -159,7 +172,7 @@ const authSqlPath = path.join(authSqlDir, "restore.sql");
 await writeFile(authSqlPath, authRestoreSql, { mode: 0o600, flag: "wx" });
 try {
   if (dockerClient) {
-    await run("docker", ["run", "--rm", "--network", "host", "--volume", `${authSqlDir}:/auth`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-X", "-v", "ON_ERROR_STOP=1", "--file", "/auth/restore.sql"], pgEnv);
+    await run("docker", ["run", "--rm", "--network", "host", "--volume", `${authSqlDir}:/auth`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-X", "-v", "ON_ERROR_STOP=1", "--file", "/auth/restore.sql"], pgEnv, "Auth UUID seed");
   } else {
     await run("psql", ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-X", "-v", "ON_ERROR_STOP=1", "--file", authSqlPath], pgEnv);
   }
@@ -177,8 +190,8 @@ const pgArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username"
 if (dockerClient) {
   const archiveDir = path.dirname(snapshotDir);
   const archiveName = path.basename(snapshotDir);
-  await run("docker", ["run", "--rm", "--network", "host", "--volume", `${archiveDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_restore", ...pgArgs.map((arg) => arg === "/backup/public.dump" ? `/backup/${archiveName}/public.dump` : arg)], pgEnv);
-  await run("docker", ["run", "--rm", "--network", "host", "--volume", `${archiveDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_restore", "--exit-on-error", "--no-owner", "--use-list", `/backup/${archiveName}/managed-hooks.list`, "--dbname", databaseName, "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), `/backup/${archiveName}/managed-hooks.dump`], pgEnv);
+  await run("docker", ["run", "--rm", "--network", "host", "--volume", `${archiveDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_restore", ...pgArgs.map((arg) => arg === "/backup/public.dump" ? `/backup/${archiveName}/public.dump` : arg)], pgEnv, "public database restore");
+  await run("docker", ["run", "--rm", "--network", "host", "--volume", `${archiveDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_restore", "--exit-on-error", "--no-owner", "--use-list", `/backup/${archiveName}/managed-hooks.list`, "--dbname", databaseName, "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), `/backup/${archiveName}/managed-hooks.dump`], pgEnv, "managed Auth/Storage hook restore");
   const hookCounts = await runCapture("docker", ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-XAt", "-c", "select (select count(*) from pg_trigger where not tgisinternal and tgname in ('lt_finish_withdrawal','lt_deny_pending_auth_update','lt_check_photo_write','lt_deny_pending_photo_write'))::text || '|' || (select count(*) from pg_policies where schemaname='storage' and tablename='objects')::text"], pgEnv);
   const [triggerCount, storagePolicyCount] = hookCounts.split("|").map(Number);
   fail(triggerCount >= 4 && storagePolicyCount > 0, "restored managed Auth/Storage trigger or policy definitions are incomplete");
