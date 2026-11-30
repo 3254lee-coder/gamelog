@@ -28,7 +28,7 @@ const gallery="tortoise-post-images",diary="tortoise-growth-photos";
 ok(await upload(A,gallery,"post.png"));ok(await upload(A,diary,"growth.png"));ok(await upload(B,gallery,"keep.png"));
 const post=ok(await A.client.from("tortoise_posts").insert({author_id:A.id,title:"A original",content:"A private text",image_paths:[A.id+"/post.png"]}).select().single());
 const bPost=ok(await B.client.from("tortoise_posts").insert({author_id:B.id,title:"B original",content:"B post remains",image_paths:[B.id+"/keep.png"]}).select().single());
-ok(await admin.from("reviews").insert({user_id:A.id,game_id:"withdrawal-probe",score:8,title:"합성 GAMELOG 리뷰",body:"회원 탈퇴 연쇄 삭제 검증용 합성 리뷰"}));
+ok(await admin.from("reviews").insert({id:randomUUID(),user_id:A.id,game_id:"withdrawal-probe",score:8,title:"합성 GAMELOG 리뷰",body:"회원 탈퇴 연쇄 삭제 검증용 합성 리뷰"}));
 const standaloneComment=ok(await admin.from("tortoise_comments").insert({author_id:A.id,post_id:bPost.id,nickname:"회원 A",content:"탈퇴 시 삭제되어야 하는 단독 댓글"}).select().single());
 assert.equal(ok(await A.client.rpc("increment_tortoise_post_view",{target_post_id:bPost.id})),1);
 const parent=ok(await A.client.from("tortoise_comments").insert({author_id:A.id,post_id:post.id,nickname:"회원 A",content:"parent"}).select().single());
