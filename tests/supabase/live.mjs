@@ -37,6 +37,10 @@ const automaticNotice=ok(await A.client.from("tortoise_notifications")
   .select("id,comment_id").eq("recipient_id",A.id).eq("comment_id",reply.id));
 assert.ok(automaticNotice.length>0,"B's reply should notify A automatically");
 const notice=automaticNotice[0];
+// A separate, visible synthetic notice avoids the later block filter hiding B's reply notice.
+const ownNotice=ok(await admin.from("tortoise_notifications").insert({
+  recipient_id:A.id,post_id:post.id,comment_id:parent.id,kind:"comment",post_title:"fixture notice"
+}).select().single());
 ok(await A.client.from("tortoise_notifications").update({read_at:new Date().toISOString()})
   .eq("id",notice.id).eq("recipient_id",A.id));
 assert.ok(ok(await A.client.from("tortoise_notifications").select("read_at").eq("id",notice.id).single()).read_at);
@@ -204,7 +208,7 @@ assert.match(prematurePhotos.error?.message??"",/withdrawal privacy preparation 
 assert.equal(ok(await admin.auth.admin.getUserById(A.id)).user.id,A.id);
 
 const pendingRead=await A.client.from("tortoise_notifications").update({read_at:null})
-  .eq("id",notice.id).eq("recipient_id",A.id);
+  .eq("id",ownNotice.id).eq("recipient_id",A.id);
 assertWithdrawalWriteBlocked(pendingRead);
 const pendingReviewInsert=await A.client.from("reviews").insert({
   user_id:A.id,game_id:"pending-review-probe",score:7,title:"대기 중 리뷰",body:"대기 중에는 새 리뷰를 작성할 수 없습니다."
