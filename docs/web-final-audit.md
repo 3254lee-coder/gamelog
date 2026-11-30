@@ -4,13 +4,15 @@
 - 저장소: [3254lee-coder/gamelog](https://github.com/3254lee-coder/gamelog)
 - 검토 브랜치: `dev/web-readiness`
 - 운영 서비스: [like-turtle.vercel.app](https://like-turtle.vercel.app)
-- 최종 기능 코드 검증 커밋: `56fd70bab0c197c6f328230b74ddc57ebcfc1ead`
-- 최종 통합 CI [#94](https://github.com/3254lee-coder/gamelog/actions/runs/46338630781): 성공. pending 쓰기 잠금, Storage 보호, 복구 리허설 및 기존 회귀 검증을 포함한다.
+- 최종 기능 코드 검증 커밋: `dabd4606d6575e137adfc655e17f23f70f6eee06` (CI #98 성공)
+- 최신 문서 포함 브랜치 커밋: `6d4ac9e3cd66b6807f534555a867f2756d7e25d1` (CI [#99](https://github.com/3254lee-coder/gamelog/actions/runs/46339454828) 성공)
+- CI #98/#99는 pending 쓰기 잠금, Storage 보호, 격리 복구 리허설, preflight SQL 및 웹 회귀 검증을 포함한다.
+- 운영 `migration_preflight` JSON은 현재 재확보되지 않았다. 아래 읽기 전용 SQL의 운영 실행 결과를 받기 전까지 운영 스키마 호환성 판정은 보류한다.
 - 운영 DB, 실제 회원/Auth/Storage 자료, `main`, Vercel 운영 배포는 변경하지 않았다. 자동 탈퇴는 활성화하지 않았다.
 
 ## 1. 기존 GAMELOG `reviews` 테이블
 
-제공된 운영 카탈로그 결과로 `public.reviews`가 존재하며 RLS가 켜져 있고, `reviews.user_id`는 `auth.users(id)`를 참조하는 `ON DELETE CASCADE` 외래 키다. 따라서 해당 Auth 사용자를 삭제하면 그 사용자의 게임 리뷰도 연쇄 삭제될 수 있다. 이번 검토에서는 행 수·실제 리뷰 데이터는 조회하거나 수정하지 않았다.
+기존 감사 기록은 운영 카탈로그 결과를 인용하지만, 사용자가 현재 해당 `migration_preflight` JSON 원본을 찾을 수 없다고 알려왔다. 따라서 이번 최종 판정에서는 `public.reviews`의 운영 존재 여부, RLS 및 Auth FK 동작을 독립 확인된 운영 사실로 표시하지 않는다. 개발 격리 테스트의 합성 fixture에서 리뷰 cascade를 검증했으며, 운영 결과는 아래 SQL 실행 후 대조해야 한다. 실제 행 수·회원 리뷰 데이터는 조회하거나 수정하지 않았다.
 
 개발 브랜치의 앱/컴포넌트/라이브러리/테스트/현재 마이그레이션을 검색한 결과, 운영 LIKE TURTLE 기능에서 `reviews`를 사용하는 호출은 찾지 못했다. `supabase/schema.sql`에는 과거 GAMELOG 스키마 정의가 남아 있다. 즉 “현재 앱의 사용 여부”는 검색상 미사용이지만, 운영 테이블 자체가 비어 있거나 폐기 가능하다는 뜻은 아니다. Auth 삭제의 현재 cascade 대상에 포함되는 데이터로 다뤄야 한다. 일반 탈퇴 이외의 관리자/Auth 삭제 경로도 이 제약의 영향을 받으므로 별도 정책과 복구 책임을 정해야 한다.
 
@@ -40,27 +42,24 @@
 
 탈퇴 시작 후 개발 마이그레이션은 앱 데이터 변경을 막지만, 기존 Supabase access JWT는 만료 시각까지 유효할 수 있다. DB 쓰기는 RLS/가드로 거부될 수 있어도 세션 자체를 즉시 무효화하는 것과 같지 않으며, Storage/공개 읽기/RPC 등 모든 요청의 중단을 보장한다고 볼 수 없다. 알림 `read_at` 수정처럼 별도 권한 경로도 운영 반영 전 확인이 필요하다. 재시도는 개인정보 익명화 후 Storage 삭제/Auth 삭제 순서이며, Storage 삭제 성공 뒤 Auth 삭제가 실패하면 사진은 일부 또는 전부 없지만 계정은 남을 수 있다. 파일 백업 없이는 해당 바이트 복구가 불가능하다. 자동 탈퇴를 켜기 전에 재시도 가능한 상태 표시, 관리자 지원 절차, 사진 복구 불가 고지 및 JWT 만료까지의 접근정책을 결정해야 한다.
 
-## 5. 운영 메타데이터 호환성 요약
+## 5. 운영 메타데이터 호환성 상태
 
-운영자가 제공한 읽기 전용 catalog JSON으로 다음을 대조했다.
+운영 `migration_preflight` JSON 원본은 현재 확보되지 않았다. 이전 보고서에 기재된 상세 운영 catalog 값은 이번 검토에서 원본 대조를 할 수 없으므로, 운영 호환성 증빙으로 재사용하지 않는다. 사용자는 실제 개인정보·비밀키·Storage 경로를 제외하는 읽기 전용 SQL을 요청했고, [`supabase/migration_preflight.sql`](../supabase/migration_preflight.sql)을 개발 브랜치에 준비했다. 이 SQL은 migration 001~009를 대상으로 카탈로그 메타데이터와 선택된 버킷 설정만 반환하며 행 데이터를 읽지 않고, 제공된 `storage.protect_delete()` 정의를 재조회하지 않는다.
 
-- 대상 주요 테이블에는 RLS가 활성화되어 있다.
-- `tortoise_posts.author_id`와 `tortoise_comments.author_id`는 Auth FK이며 기존 제약 정의에서는 삭제 동작이 명시되지 않아 기본 NO ACTION 동작이다. 006의 작성자 NULL 익명화는 두 열이 nullable이고, 제공된 `validate_tortoise_reply()` UPDATE 경로는 `parent_id`/ `post_id` 연결만 고정하므로 작성자/닉네임/내용 익명화와 충돌하지 않는다.
-- 답글 parent/post 삭제 cascade, 좋아요·성장·거북이·알림·고정글 FK cascade 등이 확인됐다. 다른 회원의 댓글/답글을 보존하려면 게시글과 댓글 행을 삭제하지 않고 작성자 개인정보만 익명화해야 한다.
-- 알림 RLS는 본인 행 SELECT와 `read_at` UPDATE 정책이며 열별 권한 결과도 제공됐다. 관리자 게시글/댓글/고정글 정책의 관리자 계정 조건은 SECURITY DEFINER 관리자 RPC의 UID 조건과 일치한다고 제공 자료에서 확인됐다.
-- 기존 댓글 알림 AFTER INSERT 트리거와 reply validation 트리거가 존재한다. 제공된 validation 함수는 익명화 UPDATE를 허용한다.
-- 운영 Storage 정책, 공개/비공개 버킷 및 파일 크기 제한이 확인됐다. 001~007의 운영 호환성 검토는 과거 CI #34 등 개발 검증에 더해 제공된 운영 메타데이터를 기준으로 갱신했다. 008은 이번 개발 추가분으로 운영 적용 전 격리 CI에서 검증한다.
-- `storage.protect_delete()` 본문·소유자·SECURITY DEFINER 및 예외 조건은 제공된 정의로 확인했다. 운영 Storage API 삭제 경로의 실제 성공/거부 동작과 GUC 설정 주체는 직접 검증하지 않았다. 운영 DB/RPC/트리거는 변경하지 않았고 운영에서 탈퇴/삭제 시험도 하지 않았다.
+- 사용자가 제공한 `storage.protect_delete()` 정의는 본문/소유자/SECURITY DEFINER 및 기본 GUC 거부 조건을 검토하는 데 재사용했다. 함수 정의만으로 GUC를 설정할 수 있는 전체 주체나 운영 Storage API 동작을 증명할 수 없다.
+- `validate_tortoise_reply()` 및 운영 FK/RLS/RPC/trigger/bucket metadata의 원본 JSON 결과는 현재 최종 재검토용으로 제공되지 않았다. 과거 보고서의 요약은 참고 이력일 뿐, 이 시점의 운영 카탈로그 대조 완료로 간주하지 않는다.
+- CI는 SQL이 허용된 카탈로그 정보만 출력하고 migration 버전 목록을 검사하는 격리 검증이다. 운영 DB에는 연결하지 않았다. 운영 호환성 판정은 사용자가 Supabase SQL Editor에서 실행한 JSON 결과를 전달한 뒤 완료해야 한다.
+- 개발 격리 CI에서 001~009의 migration/app 보안·회귀 경로는 검증했다. 이는 운영에 마이그레이션을 적용한 결과가 아니다.
 
 ## 6. 검증·문서화 상태 및 체크리스트
 
 | 항목 | 상태 | 메모 |
 |---|---|---|
 | GAMELOG reviews 영향 | 분석 완료 | 앱 코드 미사용 검색; Auth 삭제 시 해당 사용자 리뷰 cascade |
-| 운영 제공 메타데이터와 001~007 비교 | 제공 자료 기반 검토 완료 | 운영 함수/트리거 동작 시험은 제외 |
-| 운영 댓글 검증 트리거와 006 익명화 | 자료 기반 호환성 확인 | UPDATE 경로가 연결 ID만 고정 |
+| 운영 metadata와 001~009 호환성 | 대기 | `migration_preflight` 원본 JSON 미확보; 읽기 전용 SQL 결과 수신 후 대조 |
+| 운영 댓글 validation trigger와 006 익명화 | 대기 | 기존 보고서 요약만 남아 있어 운영 원문 재대조 필요 |
 | 차단 회원 직접 API/상세페이지 개선 | 개발 적용 | 마이그레이션 008, 운영 미적용 |
-| 공개 비회원 조회 보존 | 격리 테스트 대기 | anon policy는 true 유지 |
+| 공개 비회원 조회 보존 | 격리 CI 통과 | 운영 정책 정의는 JSON 결과 수신 후 재대조 |
 | 무료 격리 DB/Auth/Storage 복구 리허설 | 통과 | CI #78에서 합성 custom schema/data dump 및 별도 로컬 프로젝트로 복원, 합성 Auth metadata와 Storage bytes 재생성/검증; 운영 백업 아님 |
 | 게시글/댓글/알림·검색/정렬/페이지네이션 | 통과 | CI #78에서 검색·정렬·페이지네이션, 자동 댓글/답글 알림, read_at 권한, 차단 직접 API와 비회원 공개 조회 통과 |
 | 관리자/회원 권한 분리 | 통과 | CI #78에서 관리자 신고 검토/해결과 일반 회원 큐 거부, 일반 회원 관리자 RPC/계정 삭제 거부 통과 |
@@ -83,7 +82,7 @@ CI #73~#77은 통합 회귀 테스트에서 실패했다. #78 로그에서 원�
 - [ ] 운영 함수 정의는 확인했다. 운영 Storage API의 GUC 설정/삭제 동작은 비운영 환경에서 같은 Storage 버전으로 대조하고, 앱에 노출된 RPC가 이 GUC를 임의 설정할 수 있는 경로가 없는지 검토한다.
 - [ ] 정책 결정(아래)을 확정하고 privacy/terms/support 절차와 사용자 안내에 반영한다.
 - [ ] 개발 브랜치 최종 커밋의 CI가 통과하고 복구 리허설 로그가 모두 성공했는지 확인한다.
-- [ ] 운영과 분리된 백업/복원 지점을 만든 뒤 001~008 적용 계획을 다시 검토한다. 실제 적용은 별도 승인과 운영 창구 지정 후에만 진행한다.
+- [ ] 읽기 전용 운영 preflight JSON을 검토하고 운영과 분리된 백업/복원 지점을 만든 뒤 001~009 적용 계획을 다시 검토한다. 실제 적용은 별도 승인과 운영 창구 지정 후에만 진행한다.
 - [ ] 적용 실패 시 앱 배포를 멈추고 Vercel 코드는 이전 배포로 되돌릴 수 있으나, DB 익명화나 Storage 파일 삭제는 코드 롤백으로 복구되지 않는다는 점을 운영 절차에 명시한다.
 - [ ] 자동 탈퇴는 별도 승인 후에만 활성화하며, 실패/재시도 큐와 담당자 알림을 먼저 준비한다.
 
@@ -157,11 +156,11 @@ CI #82~#87의 실패는 새 테스트의 임시 버킷 충돌, fixture 기본 �
 5. 합성 UUID 보존 테스트는 성공했지만 운영계정·Auth password hashes/세션의 실제 export/restore를 시험하지 않았다. 새 계정으로 만든 경우 비밀번호 재설정 절차가 필요하다.
 6. 약관/개인정보 문서와 가입 버전은 2026-11-30으로 맞췄다. 기존 회원에게 개정 고지/재동의가 필요한지, 백업 중 개인정보 보관 근거와 분리보관/파기 절차는 운영자가 확정하고 필요한 개인정보·법률 검토를 받아야 한다.
 
-**이전 검토 의견(현재 갱신됨):** 개발 브랜치의 선행 기술 검증은 #88 통과. 코드 검토와 승인 요청은 가능하지만 운영 migration/main merge/배포/자동 탈퇴 활성화는 아직 보류한다. 무료 운영 백업·실제 복구점, 운영 Auth/Storage 동등 환경 검증, 개인정보 백업 보유 정책과 담당자가 확정되어야 한다. 승인 체크와 서명 칸은 docs/operational-approval.md에 있다.
+**이전 검토 의견(현재 갱신됨):** 개발 브랜치의 선행 기술 검증은 #88 통과. 코드 검토와 개발 브랜치 검증은 완료했으나 운영 migration/main merge/배포/자동 탈퇴 활성화는 보류한다. Supabase SQL Editor에서 preflight를 실행하고 결과를 검토한 뒤에만 운영 metadata 호환성 판정을 갱신한다. 무료 운영 백업·실제 복구점, 운영 Auth/Storage 동등 환경 검증, 개인정보 백업 보유 정책과 담당자가 확정되어야 한다. 승인 체크와 서명 칸은 docs/operational-approval.md에 있다.
 
 ### 운영 스키마 사전점검 SQL
 
-이 SQL은 추가 마이그레이션 사전검토를 위한 읽기 전용 산출물이다. 당시 최초 작성 시점의 운영 metadata 미제공 메모는 이후 사용자가 붙여 준 `migration_preflight` JSON 결과로 대체되었다. 제공 자료에는 reviews 및 tortoise 테이블·열, RLS, FK/제약, 정책·권한, RPC 정의/실행권한, trigger, Storage buckets가 포함되어 있다. 사용자가 별도로 제공한 `validate_tortoise_reply()`와 `storage.protect_delete()` 정의도 검토했다. 이번 CI는 새 SQL을 합성 loopback 스택에서만 실행했으며 운영 DB에는 연결하지 않았다.
+이 SQL은 Supabase SQL Editor에서 운영 카탈로그 구조를 읽기 전용으로 확인하기 위한 산출물이다. 사용자는 이전 JSON 원본을 찾을 수 없다고 알렸으며 아직 실행 결과를 전달하지 않았다. 쿼리는 실제 회원정보·행 데이터·비밀키·Storage 파일 경로를 읽지 않고, 이미 제공된 `storage.protect_delete()` 정의도 재조회하지 않는다. CI에서 합성 loopback 스택으로 SQL 구문과 출력 안전성/마이그레이션 버전 검사를 검증했지만 운영 DB에는 연결하지 않았다.
 
 
 ## 2026-11-30 최종 마감 갱신
@@ -186,7 +185,7 @@ CI #82~#87의 실패는 새 테스트의 임시 버킷 충돌, fixture 기본 �
 
 ### 최신 운영 metadata와 미검증 위험
 
-사용자가 이전에 제공한 운영 `migration_preflight` JSON은 실제 카탈로그·정책 점검자료로 취급한다. 여기에서 `reviews.user_id ON DELETE CASCADE`, comment self-FK / parent cascade, notification recipient/post/comment cascade, posts의 Auth FK 비-cascade, turtles/growth cascade, anon 공개 정책, authenticated 쓰기 정책, 관리자 UUID 정책, Auth와 Storage 권한 메타데이터를 검토했다. 제공된 `validate_tortoise_reply()` 본문은 UPDATE 때 `post_id/parent_id` 변경만 거부하므로 익명화 UPDATE를 허용한다. `storage.protect_delete()`는 사용자가 제공한 정의에 따라 `supabase_storage_admin`, SECURITY DEFINER=false이며 GUC가 true가 아닐 때 42501을 낸다.
+운영 metadata 원본 JSON은 현재 재확보되지 않아 FK cascade, RLS, 정책, RPC 권한, trigger 및 버킷 설정의 운영 사실을 최종 대조하지 못했다. 이 항목은 migration_preflight SQL 결과를 받은 뒤 업데이트한다. `storage.protect_delete()`는 사용자가 직접 제공한 정의를 재사용했으며 `supabase_storage_admin` 소유, SECURITY DEFINER=false, GUC가 true가 아니면 SQLSTATE 42501을 반환한다는 부분만 해당 원문으로 확인했다.
 
 다음은 완료로 간주하지 않는다.
 
