@@ -5,8 +5,8 @@
 - 검토 브랜치: `dev/web-readiness`
 - 운영 서비스: [like-turtle.vercel.app](https://like-turtle.vercel.app)
 - 최종 기능 코드 검증 커밋: `dabd4606d6575e137adfc655e17f23f70f6eee06` (CI #98 성공)
-- 최신 문서 포함 브랜치 커밋: `6d4ac9e3cd66b6807f534555a867f2756d7e25d1` (CI [#99](https://github.com/3254lee-coder/gamelog/actions/runs/46339454828) 성공)
-- CI #98/#99는 pending 쓰기 잠금, Storage 보호, 격리 복구 리허설, preflight SQL 및 웹 회귀 검증을 포함한다.
+- 최신 감사 정정 CI [#100](https://github.com/3254lee-coder/gamelog/actions/runs/46340028799): 성공. audit, ESLint, 의존성 검사와 격리 Supabase 통합 회귀가 통과했다.
+- CI #98/#100은 pending 쓰기 잠금, Storage 보호, 격리 복구 리허설, preflight SQL 및 웹 회귀 검증을 포함한다.
 - 운영 `migration_preflight` JSON은 현재 재확보되지 않았다. 아래 읽기 전용 SQL의 운영 실행 결과를 받기 전까지 운영 스키마 호환성 판정은 보류한다.
 - 운영 DB, 실제 회원/Auth/Storage 자료, `main`, Vercel 운영 배포는 변경하지 않았다. 자동 탈퇴는 활성화하지 않았다.
 
@@ -165,7 +165,7 @@ CI #82~#87의 실패는 새 테스트의 임시 버킷 충돌, fixture 기본 �
 
 ## 2026-11-30 최종 마감 갱신
 
-이 절이 앞선 실행상태 요약과 다른 부분에 대한 최신 기록이다. 코드 검증 SHA `56fd70bab0c197c6f328230b74ddc57ebcfc1ead`, CI #94 성공.
+이 절은 앞선 요약을 갱신한 기록이다. 기능 검증 SHA `dabd4606d6575e137adfc655e17f23f70f6eee06`의 CI #98이 통과했고, preflight 원본 미확보 상태를 정확히 반영한 문서 변경은 CI [#100](https://github.com/3254lee-coder/gamelog/actions/runs/46340028799)에서도 통과했다.
 
 ### 완료
 
