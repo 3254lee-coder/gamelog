@@ -38,7 +38,7 @@ for attempt in {1..40}; do
   sleep 1
 done
 API_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" node "$root/tests/supabase/storage-protection.mjs" prepare
-psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "DO \$probe\$ BEGIN BEGIN DELETE FROM storage.objects WHERE bucket_id='tortoise-post-images' AND name='storage-protect-probe/direct-delete.txt'; RAISE EXCEPTION 'direct SQL deletion unexpectedly succeeded'; EXCEPTION WHEN SQLSTATE '42501' THEN RAISE NOTICE 'PASS: storage.protect_delete denied direct SQL deletion'; END; END \$probe\$;"
+psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "DO \$probe\$ BEGIN BEGIN DELETE FROM storage.objects WHERE bucket_id='storage-protect-probe' AND name='storage-protect-probe/direct-delete.txt'; RAISE EXCEPTION 'direct SQL deletion unexpectedly succeeded'; EXCEPTION WHEN SQLSTATE '42501' THEN RAISE NOTICE 'PASS: storage.protect_delete denied direct SQL deletion'; END; END \$probe\$;"
 API_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" node "$root/tests/supabase/storage-protection.mjs" cleanup
 if ! node "$root/tests/supabase/live.mjs"; then
   cat "$workdir/web.log"
