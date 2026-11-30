@@ -168,7 +168,7 @@ for (const user of users) {
   assert.ifError(created.error);
   fail(created.data.user.id === user.id, "Auth Admin API did not retain the restored synthetic UUID");
   restoredPasswords.set(user.id, password);
-}const pgArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "--exit-on-error", "--no-owner", "/backup/public.dump"];
+}const pgArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "--exit-on-error", "--no-owner", "--no-create", "/backup/public.dump"];
 if (dockerClient) {
   const archiveDir = path.dirname(snapshotDir);
   const archiveName = path.basename(snapshotDir);
