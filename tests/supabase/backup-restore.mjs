@@ -13,7 +13,7 @@ async function ensureBucket(name,isPublic){
   if(!listed.data.some(row=>row.name===name)){const created=await admin.storage.createBucket(name,{public:isPublic});assert.ifError(created.error);}
 }
 async function createMember(label){
-  const email=label+"-"+randomUUID()+"@example.test",created=await admin.auth.admin.createUser({email,password:randomUUID()+"Aa!",email_confirm:true,user_metadata:{nickname:label}});
+  const email="restore-"+randomUUID()+"@example.test",created=await admin.auth.admin.createUser({email,password:randomUUID()+"Aa!",email_confirm:true,user_metadata:{nickname:label}});
   assert.ifError(created.error);return {id:created.data.user.id,email,metadata:created.data.user.user_metadata};
 }
 async function upload(bucket,name,bytes){const result=await admin.storage.from(bucket).upload(name,bytes,{contentType:"image/png"});assert.ifError(result.error);}
