@@ -4,8 +4,9 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
-const script = path.resolve("scripts/ops-backup-retention.mjs");
+const script = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../scripts/ops-backup-retention.mjs");
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 async function snapshot(root, name, finishedAt, { incomplete = false } = {}) {
   const directory = path.join(root, name);
