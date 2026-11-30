@@ -160,12 +160,12 @@ CI #82~#87의 실패는 새 테스트의 임시 버킷 충돌, fixture 기본 �
 
 ### 운영 스키마 사전점검 SQL
 
-이 SQL은 Supabase SQL Editor에서 운영 카탈로그 구조를 읽기 전용으로 확인하기 위한 산출물이다. 사용자는 이전 JSON 원본을 찾을 수 없다고 알렸으며 아직 실행 결과를 전달하지 않았다. 쿼리는 실제 회원정보·행 데이터·비밀키·Storage 파일 경로를 읽지 않고, 이미 제공된 `storage.protect_delete()` 정의도 재조회하지 않는다. CI에서 합성 loopback 스택으로 SQL 구문과 출력 안전성/마이그레이션 버전 검사를 검증했지만 운영 DB에는 연결하지 않았다.
+사용자가 2026-11-30 대화에서 운영 catalog JSON을 제공했으므로 이를 기준선으로 재사용한다. 해당 결과에는 기존 `reviews` 및 tortoise 테이블/열, RLS, FK·제약·인덱스, 정책·역할/열 권한, 주요 RPC 정의/권한, trigger 목록과 Storage bucket 설정이 포함됐다. `validate_tortoise_reply()`와 `storage.protect_delete()`의 본문도 별도로 제공됐다. 최신 `supabase/migration_preflight.sql`은 001~009에서 추가한 `lt_*` 오브젝트 및 적용 버전 이력 등 기존 JSON에 없는 항목을 위한 보완 자료다. CI는 이를 합성 loopback DB에서 검증했으나 새 SQL을 운영에서 실행하지 않았다. 실제 회원정보·행 데이터·비밀키·Storage 파일 경로를 조회하지 않는다.
 
 
 ## 2026-11-30 최종 마감 갱신
 
-이 절은 앞선 요약을 갱신한 기록이다. 기능 검증 SHA `dabd4606d6575e137adfc655e17f23f70f6eee06`의 CI #98이 통과했고, preflight 원본 미확보 상태를 정확히 반영한 문서 변경은 CI [#100](https://github.com/3254lee-coder/gamelog/actions/runs/46340028799)에서도 통과했다.
+이 절은 앞선 요약을 갱신한 기록이다. 기능 검증 SHA `dabd4606d6575e137adfc655e17f23f70f6eee06`의 CI #98, 운영 metadata 상태를 갱신한 CI #100, 현재 기준 HEAD `a9757efff1d649b006897f761a3f62d7f57f4cc3`의 CI [#101](https://github.com/3254lee-coder/gamelog/actions/runs/46340438969)이 모두 성공했다. 저장소 전용 `AGENTS.md`를 추가했으며 이 문서에서 최신 개발 규칙과 9단계 진행표를 관리한다.
 
 ### 완료
 
@@ -185,7 +185,7 @@ CI #82~#87의 실패는 새 테스트의 임시 버킷 충돌, fixture 기본 �
 
 ### 최신 운영 metadata와 미검증 위험
 
-운영 metadata 원본 JSON은 현재 재확보되지 않아 FK cascade, RLS, 정책, RPC 권한, trigger 및 버킷 설정의 운영 사실을 최종 대조하지 못했다. 이 항목은 migration_preflight SQL 결과를 받은 뒤 업데이트한다. `storage.protect_delete()`는 사용자가 직접 제공한 정의를 재사용했으며 `supabase_storage_admin` 소유, SECURITY DEFINER=false, GUC가 true가 아니면 SQLSTATE 42501을 반환한다는 부분만 해당 원문으로 확인했다.
+기존 운영 catalog JSON과 두 trigger 함수 본문은 사용자 제공 자료를 재사용해 baseline 검토를 완료했다. 이 자료에 없는 신규 `lt_*` objects, 001~009 적용 이력 및 현재 managed-service 버전은 운영에서 재조회되지 않아 미검증이다. 별도 Supabase 권한 연결 전에는 같은 자료를 다시 요청하지 않는다. `storage.protect_delete()` 원문은 `supabase_storage_admin` 소유, SECURITY DEFINER=false, GUC가 true가 아니면 SQLSTATE 42501을 반환한다.
 
 다음은 완료로 간주하지 않는다.
 
