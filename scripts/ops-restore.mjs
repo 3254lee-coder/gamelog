@@ -151,46 +151,25 @@ const targetState = await runCapture(dockerClient ? "docker" : "psql", dockerCli
   ? ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", ...targetCountArgs]
   : targetCountArgs, pgEnv);
 fail(targetState === "0", "restore target must be a blank public schema without application or other user tables");
-const sqlLiteral = (value) => value === null || value === undefined ? "NULL" : `'${String(value).replaceAll("'", "''")}'`;
-const authRows = users.map((user) => {
-  fail(Boolean(user.created_at && user.updated_at), "Auth snapshot lacks required timestamps");
-  return `(${sqlLiteral(user.id)}::uuid,'authenticated','authenticated',${sqlLiteral(user.email)}::text,${sqlLiteral(user.phone)}::text,${sqlLiteral(user.email_confirmed_at)}::timestamptz,${sqlLiteral(user.phone_confirmed_at)}::timestamptz,${sqlLiteral(user.created_at)}::timestamptz,${sqlLiteral(user.updated_at)}::timestamptz,${sqlLiteral(JSON.stringify(user.app_metadata ?? {}))}::jsonb,${sqlLiteral(JSON.stringify(user.user_metadata ?? {}))}::jsonb,${Boolean(user.is_anonymous)})`;
-});
-const identityRows = users.filter((user) => user.email || user.phone).map((user) => {
-  const provider = user.email ? "email" : "phone";
-  const providerId = user.id;
-  const identityData = user.email
-    ? { sub: user.id, email: user.email, email_verified: Boolean(user.email_confirmed_at), phone_verified: false }
-    : { sub: user.id, phone: user.phone, phone_verified: Boolean(user.phone_confirmed_at) };
-  return `(${sqlLiteral(randomUUID())}::uuid,${sqlLiteral(user.id)}::uuid,${sqlLiteral(JSON.stringify(identityData))}::jsonb,${sqlLiteral(provider)},${sqlLiteral(providerId)},${sqlLiteral(user.created_at)}::timestamptz,${sqlLiteral(user.updated_at)}::timestamptz)`;
-});
-const authRestoreSql = [
-  "BEGIN;",
-  ...(authRows.length ? [`INSERT INTO auth.users(id,aud,role,email,phone,email_confirmed_at,phone_confirmed_at,created_at,updated_at,raw_app_meta_data,raw_user_meta_data,is_anonymous) VALUES ${authRows.join(",\n")};`] : []),
-  ...(identityRows.length ? [`INSERT INTO auth.identities(id,user_id,identity_data,provider,provider_id,created_at,updated_at) VALUES ${identityRows.join(",\n")};`] : []),
-  "COMMIT;",
-].join("\n");
-const authSqlDir = await mkdtemp(path.join(os.tmpdir(), "lt-auth-restore-"));
-await chmod(authSqlDir, 0o700);
-const authSqlPath = path.join(authSqlDir, "restore.sql");
-await writeFile(authSqlPath, authRestoreSql, { mode: 0o600, flag: "wx" });
-try {
-  if (dockerClient) {
-    await run("docker", ["run", "--rm", "--network", "host", "--volume", `${authSqlDir}:/auth`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-X", "-v", "ON_ERROR_STOP=1", "--file", "/auth/restore.sql"], pgEnv, "Auth UUID seed");
-  } else {
-    await run("psql", ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-X", "-v", "ON_ERROR_STOP=1", "--file", authSqlPath], pgEnv);
-  }
-} finally {
-  await rm(authSqlDir, { recursive: true, force: true });
-}
+
 for (const user of users) {
-  const password = `Restore-${randomUUID()}-Aa9!`;
-  const updated = await admin.auth.admin.updateUserById(user.id, { password });
-  assert.ifError(updated.error);
-  fail(updated.data.user.id === user.id, "Auth Admin API did not retain the restored synthetic UUID");
+  fail(Boolean(user.created_at && user.updated_at), "Auth snapshot lacks required timestamps");
+  const password = `Restore-${randomUUID()}-Aa!`;
+  const attrs = {
+    id: user.id,
+    password,
+    user_metadata: user.user_metadata ?? {},
+    email_confirm: Boolean(user.email_confirmed_at),
+    phone_confirm: Boolean(user.phone_confirmed_at),
+    is_anonymous: Boolean(user.is_anonymous),
+  };
+  if (user.email) attrs.email = user.email;
+  if (user.phone) attrs.phone = user.phone;
+  const created = await admin.auth.admin.createUser(attrs);
+  assert.ifError(created.error);
+  fail(created.data.user.id === user.id, "Auth Admin API did not retain the restored synthetic UUID");
   restoredPasswords.set(user.id, password);
-}
-const pgArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "--exit-on-error", "--no-owner", "/backup/public.dump"];
+}const pgArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "--exit-on-error", "--no-owner", "/backup/public.dump"];
 if (dockerClient) {
   const archiveDir = path.dirname(snapshotDir);
   const archiveName = path.basename(snapshotDir);
