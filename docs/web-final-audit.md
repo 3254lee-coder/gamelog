@@ -4,8 +4,8 @@
 - 저장소: [3254lee-coder/gamelog](https://github.com/3254lee-coder/gamelog)
 - 검토 브랜치: `dev/web-readiness`
 - 운영 서비스: [like-turtle.vercel.app](https://like-turtle.vercel.app)
-- 최종 코드 검증 커밋: `4aebda25a78735aad329606662eef4b7ff4fa95c`
-- 통합 최종 CI [#88](https://github.com/3254lee-coder/gamelog/actions/runs/46336435882): 성공. 이전 기준 CI #81 이후 운영정책과 복구 검증을 추가했다.
+- 최종 기능 코드 검증 커밋: `56fd70bab0c197c6f328230b74ddc57ebcfc1ead`
+- 최종 통합 CI [#94](https://github.com/3254lee-coder/gamelog/actions/runs/46338630781): 성공. pending 쓰기 잠금, Storage 보호, 복구 리허설 및 기존 회귀 검증을 포함한다.
 - 운영 DB, 실제 회원/Auth/Storage 자료, `main`, Vercel 운영 배포는 변경하지 않았다. 자동 탈퇴는 활성화하지 않았다.
 
 ## 1. 기존 GAMELOG `reviews` 테이블
@@ -128,7 +128,7 @@ CI 합성 복구는 Auth ID 2개, posts, parent/reply, GAMELOG review, tortoise/
 
 ## 2026-11-30 최종 후속 검증
 
-### 완료된 검증 — CI #88
+### 선행 검증 — CI #88 (이후 CI #94에서 보강)
 
 격리 로컬 Supabase(Auth, Storage API, PostgREST)에서 001~009를 적용하고 앱 build/type-check, dependency audit, ESLint, 회귀 시나리오를 성공했다. 전체 운영 스키마를 그대로 복제한 것이 아니라 제공된 읽기 전용 운영 metadata로 구성한 production-shaped fixture라는 제한은 유지된다.
 
@@ -157,8 +157,47 @@ CI #82~#87의 실패는 새 테스트의 임시 버킷 충돌, fixture 기본 �
 5. 합성 UUID 보존 테스트는 성공했지만 운영계정·Auth password hashes/세션의 실제 export/restore를 시험하지 않았다. 새 계정으로 만든 경우 비밀번호 재설정 절차가 필요하다.
 6. 약관/개인정보 문서와 가입 버전은 2026-11-30으로 맞췄다. 기존 회원에게 개정 고지/재동의가 필요한지, 백업 중 개인정보 보관 근거와 분리보관/파기 절차는 운영자가 확정하고 필요한 개인정보·법률 검토를 받아야 한다.
 
-**최종 의견:** 개발 브랜치의 기술 검증은 #88 통과. 코드 검토와 승인 요청은 가능하지만 운영 migration/main merge/배포/자동 탈퇴 활성화는 아직 보류한다. 무료 운영 백업·실제 복구점, 운영 Auth/Storage 동등 환경 검증, 개인정보 백업 보유 정책과 담당자가 확정되어야 한다. 승인 체크와 서명 칸은 docs/operational-approval.md에 있다.
+**이전 검토 의견(현재 갱신됨):** 개발 브랜치의 선행 기술 검증은 #88 통과. 코드 검토와 승인 요청은 가능하지만 운영 migration/main merge/배포/자동 탈퇴 활성화는 아직 보류한다. 무료 운영 백업·실제 복구점, 운영 Auth/Storage 동등 환경 검증, 개인정보 백업 보유 정책과 담당자가 확정되어야 한다. 승인 체크와 서명 칸은 docs/operational-approval.md에 있다.
 
 ### 운영 스키마 사전점검 SQL
 
-기존 `migration_preflight` JSON 원본을 확보하지 못해 [읽기 전용 SQL](../supabase/migration_preflight.sql)을 추가했다. Supabase SQL Editor에서 운영자가 실행할 수 있도록 transaction을 `READ ONLY`로 열고, 001~009 관련 테이블/컬럼/RLS/FK/인덱스/trigger 식별자·함수 보안 속성/role 권한/Storage bucket 설정/적용된 마이그레이션 버전만 JSON으로 반환한다. Auth 회원 행, 이메일, 비밀번호·비밀키, Storage object 이름·경로, 리뷰 내용과 `storage.protect_delete()` 본문은 조회하지 않는다. CI에서는 같은 SQL을 합성 loopback DB에 실행해 JSON 형식과 필요한 metadata만 검사한다. 그 결과는 운영 호환성 증거가 아니며, 운영 SQL 실행 및 결과 검토는 아직 남아 있다.
+이 SQL은 추가 마이그레이션 사전검토를 위한 읽기 전용 산출물이다. 당시 최초 작성 시점의 운영 metadata 미제공 메모는 이후 사용자가 붙여 준 `migration_preflight` JSON 결과로 대체되었다. 제공 자료에는 reviews 및 tortoise 테이블·열, RLS, FK/제약, 정책·권한, RPC 정의/실행권한, trigger, Storage buckets가 포함되어 있다. 사용자가 별도로 제공한 `validate_tortoise_reply()`와 `storage.protect_delete()` 정의도 검토했다. 이번 CI는 새 SQL을 합성 loopback 스택에서만 실행했으며 운영 DB에는 연결하지 않았다.
+
+
+## 2026-11-30 최종 마감 갱신
+
+이 절이 앞선 실행상태 요약과 다른 부분에 대한 최신 기록이다. 코드 검증 SHA `56fd70bab0c197c6f328230b74ddc57ebcfc1ead`, CI #94 성공.
+
+### 완료
+
+- 009 pending 잠금 범위를 게시글·댓글·거북이·성장·좋아요·신고·차단에 더해 `reviews`, 알림 `read_at`, 관리자 고정 게시글, Storage 사진 `DELETE`까지 확장했다. service_role의 처리 과정은 DELETE OLD row를 통과시켜 승인된 서버 탈퇴 재시도를 유지한다.
+- CI에서 보류 중인 일반 회원의 리뷰 추가/수정, 알림 읽음 상태 변경, 본인 사진 삭제를 거부하고 기존 사진이 남는지 확인했다. 대기 중인 관리자 공지 고정도 거부됐다. 확인된 CI 출력: “pending withdrawal blocks notification, GAMELOG review and Storage delete writes”, “pending administrator cannot mutate pinned notices”.
+- Storage 보호: 실제 Storage API로 합성 파일을 올리고, 직접 SQL DELETE는 운영에서 제공된 함수의 기본 GUC 조건에서 42501로 차단됨을 재현했다. 그 뒤 Storage API 삭제가 성공했다. 탈퇴 pending 회원의 본인 사진 API 삭제는 거부·사진 보존, 서비스 처리자의 재시도 삭제는 탈퇴 흐름 안에서 통과했다.
+- 처리 중 storage/API 실패 후 Auth를 보존하고 같은 요청을 재시도하는 흐름, A의 GAMELOG 리뷰 cascade, 사생활 자료·원문·개인 사진/성장·거북이 삭제, 다른 회원의 답글·게시글·사진 보존을 통과했다.
+- 두 loopback Supabase 프로젝트 사이 합성 복구에서 A/B의 지정 UUID, 게시글/부모 댓글/타 회원 답글, GAMELOG 리뷰, turtle/growth 외래키 관계, Storage 경로와 SHA-256 파일 바이트를 확인했다. 별도의 CLI custom schema/data 복구도 새 로컬 스택에서 성공했다.
+- 신고 10건/시간, 차단한 로그인 회원의 직접 API/연결 알림 숨김과 비회원 공개 열람, 관리자/일반회원 권한, 검색·정렬·페이지네이션, 글·댓글·답글·좋아요·알림·성장기록 회귀, 모바일 웹·데스크톱 화면 회귀, audit/ESLint/TypeScript/Next build가 통과했다.
+- 개인정보처리방침과 이용약관은 사용자가 확정한 GAMELOG 리뷰 삭제, 본문/사진 삭제 및 답글 관계용 익명 placeholder, 블록/게스트 정책, 신고 제한, 탈퇴 pending write-lock/logout, 잠정 백업 목표와 일치한다.
+
+### 백업·장애 운영안
+
+무료 실행안은 승인 후 Windows BitLocker 암호화 볼륨, 일일 Task Scheduler, 30일 회전, 동일 시점의 DB dump/Auth manifest/Storage 파일·경로·bucket 설정·SHA-256 manifest를 묶는 방식으로 문서화했다. Supabase Free는 자동 일일 백업이 없으므로 일정·실패 알림·실제 백업을 아직 운영하지 않았다. 무료 오프사이트 위치가 개인정보 보호·용량·접근통제 면에서 승인되지 않아 컴퓨터 분실에 대비한 사본은 없다. 실제 운영 복구점/RPO/RTO도 없다.
+
+탈퇴 장애 시 자동 처리를 끄고 요청/잠금 상태를 보존한다. 소유권이 확인된 Storage API 항목만 재시도한다. 사진 일부 삭제 후 Auth 삭제가 실패해도 원문을 재구성하거나 잠금을 지우지 않고 동일 요청을 재시도한다. 결과가 불명확하면 수동 변경을 멈추고 Auth 상태와 Storage 상태를 확인한다. DB SQL로 Storage object를 삭제하거나 GUC를 설정하지 않는다. 사진이 이미 지워졌으면 원본 백업이 없는 한 복원할 수 없다. 담당자와 응답 SLA는 별도 지정이 필요하다.
+
+### 최신 운영 metadata와 미검증 위험
+
+사용자가 이전에 제공한 운영 `migration_preflight` JSON은 실제 카탈로그·정책 점검자료로 취급한다. 여기에서 `reviews.user_id ON DELETE CASCADE`, comment self-FK / parent cascade, notification recipient/post/comment cascade, posts의 Auth FK 비-cascade, turtles/growth cascade, anon 공개 정책, authenticated 쓰기 정책, 관리자 UUID 정책, Auth와 Storage 권한 메타데이터를 검토했다. 제공된 `validate_tortoise_reply()` 본문은 UPDATE 때 `post_id/parent_id` 변경만 거부하므로 익명화 UPDATE를 허용한다. `storage.protect_delete()`는 사용자가 제공한 정의에 따라 `supabase_storage_admin`, SECURITY DEFINER=false이며 GUC가 true가 아닐 때 42501을 낸다.
+
+다음은 완료로 간주하지 않는다.
+
+1. 실제 운영 Storage API 성공/실패 주입, GUC=true를 이용한 SQL 경로, 운영 SQL/RPC 중 GUC를 설정할 수 있는 전체 주체를 실험하지 않았다. 저장소 검색에서는 `storage.allow_delete_query` 설정을 찾지 못했다. 함수 본문만으로 GUC 쓰기 권한까지 제한되는지 보장할 수 없으므로 DB 접근은 신뢰된 role로 제한하고 Storage 삭제는 API만 사용한다.
+2. 009 Auth UPDATE trigger와 RLS 변경은 local Supabase 버전에서 검증했다. 운영 managed Auth/Storage 버전과 완전히 같은 분리 프로젝트에서의 마이그레이션/실API 검증은 아직 없다.
+3. 실제 운영 DB/Auth/Storage 백업과 실제 restore point는 없다. Free의 자동 백업 및 승인된 무료 offsite가 없고 backup의 개인정보 보유 근거/파기 책임도 확정되지 않았다.
+4. pending 중 현재 기기 로그아웃 및 새 로그인 거부와 가드된 쓰기 차단은 시험했지만 이미 발급된 타 기기 JWT를 즉시 전역 revoke하지 않는다. 삭제 완료 또는 토큰 만료 전 일부 허용 읽기는 가능할 수 있다.
+5. Storage 사진 삭제 후 Auth 삭제가 실패하면 사진 바이트 손실이 발생할 수 있다. 재시도는 합성 환경에서 가능했지만 실제 사진 복구는 백업점이 있어야 한다. 복구 후 과거 탈퇴 상태를 재적용해야 한다.
+6. Auth UUID 지정 복구는 합성에서 성공했다. 운영 계정 비밀번호 해시, 기존 세션·JWT 재생성/복구는 검증하지 않았고 재설정 절차가 권고된다.
+7. 개인정보 백업 보유·파기 법률 검토, 기존 회원 공지/재동의, 비취소 요청의 운영상 철회 예외, 장애 담당자/SLA가 남아 있다.
+
+### 결론 및 승인 게이트
+
+기술 변경은 `dev/web-readiness`에만 있다. CI #94 성공으로 코드 검토용 결과는 준비됐으나 운영 반영 가능 판정은 보류한다. 운영과 동등한 분리 Supabase 검증, 실제 승인된 backup/restore point, 개인정보·오프사이트 보유 정책, 운영 담당자, 기존 회원 재동의 정책이 해결돼야 한다. [운영 승인서](./operational-approval.md)의 별도 체크와 승인 없이는 운영 DB 변경·실회원 삭제·`main` 병합·Vercel 운영 배포·자동 탈퇴 활성화를 하지 않는다.
