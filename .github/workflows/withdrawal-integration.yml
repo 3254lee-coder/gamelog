@@ -5,7 +5,13 @@ on:
     paths:
       - '.github/workflows/withdrawal-integration.yml'
       - 'tests/supabase/**'
+      - 'tests/ops-backup-retention.test.mjs'
       - 'scripts/ops-backup.mjs'
+      - 'scripts/ops-restore.mjs'
+      - 'scripts/ops-backup-retention.mjs'
+      - 'scripts/register-backup-task.ps1'
+      - 'scripts/run-backup-task.ps1'
+      - 'scripts/Initialize-BackupCredentials.ps1'
       - 'supabase/migrations/**'
       - 'supabase/migration_preflight.sql'
       - 'lib/withdrawal-runner.mjs'

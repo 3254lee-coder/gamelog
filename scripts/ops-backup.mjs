@@ -69,17 +69,57 @@ const startedAt = new Date().toISOString();
 const partial = path.join(snapshotDir, "INCOMPLETE");
 await writeFile(partial, "Export started; do not restore this folder unless manifest.json exists.\n", { mode: 0o600 });
 const digestFile = async (filename) => createHash("sha256").update(await readFile(filename)).digest("hex");
+const digestJson = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const run = (command, commandArgs, env) => new Promise((resolve, reject) => {
   const child = spawn(command, commandArgs, { env, stdio: "ignore" });
   child.once("error", reject);
   child.once("exit", (code) => code === 0 ? resolve() : reject(new Error(`${command} failed with exit ${code}`)));
 });
 try {
+  const admin = createClient(api.origin, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const listAllUsers = async () => {
+    const result = [];
+    for (let page = 1; ; page++) {
+      const response = await admin.auth.admin.listUsers({ page, perPage: 500 });
+      assert.ifError(response.error);
+      result.push(...response.data.users);
+      if (response.data.users.length < 500) break;
+    }
+    return result;
+  };
+  const authFingerprint = (rows) => digestJson(rows.map((u) => [u.id, u.updated_at, u.email ?? null, u.phone ?? null]).sort((a, b) => a[0].localeCompare(b[0])));
+  const initialUsers = await listAllUsers();
+  const initialAuthFingerprint = authFingerprint(initialUsers);
+  const bucketResult = await admin.storage.listBuckets();
+  assert.ifError(bucketResult.error);
+  const buckets = bucketResult.data.map(({ id, name, public: isPublic, file_size_limit, allowed_mime_types }) => ({ id, name, public: isPublic, file_size_limit, allowed_mime_types }));
+  const initialBucketFingerprint = digestJson(buckets);
+  const listStorageInventory = async () => {
+    const entries = [];
+    for (const bucket of buckets) {
+      const walk = async (prefix = "") => {
+        for (let offset = 0; ; offset += 100) {
+          const listed = await admin.storage.from(bucket.name).list(prefix, { limit: 100, offset, sortBy: { column: "name", order: "asc" } });
+          assert.ifError(listed.error);
+          for (const entry of listed.data) {
+            const name = prefix ? `${prefix}/${entry.name}` : entry.name;
+            if (!entry.id && !entry.metadata) { await walk(name); continue; }
+            entries.push([bucket.name, name, entry.id ?? null, entry.updated_at ?? null, entry.metadata?.size ?? null]);
+          }
+          if (listed.data.length < 100) break;
+        }
+      };
+      await walk();
+    }
+    return entries.sort((a, b) => `${a[0]}/${a[1]}`.localeCompare(`${b[0]}/${b[1]}`));
+  };
+  const initialStorageInventory = await listStorageInventory();
+  const initialStorageFingerprint = digestJson(initialStorageInventory);
   const pgpass = decodeURIComponent(db.password);
   const dbName = decodeURIComponent(db.pathname.slice(1));
   const dumpPath = path.join(snapshotDir, "public.dump");
   const dbEnv = { ...process.env, PGPASSWORD: pgpass, PGSSLMODE: isLoopback ? "disable" : "require" };
-  const dumpArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--schema=public", "--schema=supabase_migrations", "--no-owner", "--no-acl", "--file", dockerTestClient ? "/backup/public.dump" : dumpPath];
+  const dumpArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--serializable-deferrable", "--schema=public", "--schema=supabase_migrations", "--no-owner", "--file", dockerTestClient ? "/backup/public.dump" : dumpPath];
   if (dockerTestClient) {
     assert.ok(isLoopback, "containerized pg_dump is allowed only against loopback");
     await run("docker", ["run", "--rm", "--network", "host", "--volume", `${snapshotDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_dump", ...dumpArgs], dbEnv);
@@ -87,28 +127,39 @@ try {
     await run("pg_dump", dumpArgs, dbEnv);
   }
   const files = [{ path: "public.dump", bytes: (await stat(dumpPath)).size, sha256: await digestFile(dumpPath) }];
+  const managedHooksPath = path.join(snapshotDir, "managed-hooks.dump");
+  const hooksArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--schema=auth", "--schema=storage", "--schema-only", "--section=post-data", "--no-owner", "--no-acl", "--file", dockerTestClient ? "/backup/managed-hooks.dump" : managedHooksPath];
+  const dockerPrefix = ["run", "--rm", "--network", "host", "--volume", `${snapshotDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17"];
+  if (dockerTestClient) await run("docker", [...dockerPrefix, "pg_dump", ...hooksArgs], dbEnv);
+  else await run("pg_dump", hooksArgs, dbEnv);
+  const toc = dockerTestClient
+    ? await new Promise((resolve, reject) => {
+      const child = spawn("docker", [...dockerPrefix, "pg_restore", "--list", "/backup/managed-hooks.dump"], { env: dbEnv, stdio: ["ignore", "pipe", "ignore"] });
+      let output = "";
+      child.stdout.setEncoding("utf8"); child.stdout.on("data", (chunk) => { output += chunk; });
+      child.once("error", reject); child.once("exit", (code) => code === 0 ? resolve(output) : reject(new Error(`pg_restore list failed with exit ${code}`)));
+    })
+    : spawnSync("pg_restore", ["--list", managedHooksPath], { encoding: "utf8" }).stdout;
+  assert.ok(toc, "managed Auth/Storage hook inventory could not be read");
+  const tocLines = toc.split(/\r?\n/);
+  const hookEntries = tocLines.filter((line) => line.startsWith(";") || /^\d+;\s+\d+\s+\d+\s+POLICY\s+storage\s+objects\s/.test(line) || /^\d+;\s+\d+\s+\d+\s+TRIGGER\s+(auth\s+users|storage\s+objects)\s+lt_/.test(line));
+  for (const expected of ["lt_finish_withdrawal", "lt_deny_pending_auth_update", "lt_check_photo_write", "lt_deny_pending_photo_write"]) assert.ok(hookEntries.some((line) => line.includes(` ${expected} `)), `managed trigger is absent from hook inventory: ${expected}`);
+  assert.ok(hookEntries.some((line) => line.includes(" POLICY storage objects ")), "Storage object RLS policies are missing from hook inventory");
+  const hookListPath = path.join(snapshotDir, "managed-hooks.list");
+  await writeFile(hookListPath, `${hookEntries.join("\n")}\n`, { mode: 0o600, flag: "wx" });
+  files.push({ path: "managed-hooks.dump", bytes: (await stat(managedHooksPath)).size, sha256: await digestFile(managedHooksPath) });
+  files.push({ path: "managed-hooks.list", bytes: (await stat(hookListPath)).size, sha256: await digestFile(hookListPath) });
   {
-    const admin = createClient(api.origin, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const allUsers = [];
-    for (let page = 1; ; page++) {
-      const result = await admin.auth.admin.listUsers({ page, perPage: 500 });
-      assert.ifError(result.error);
-      const batch = result.data.users;
-      allUsers.push(...batch.map((u) => ({
+    const allUsers = initialUsers.map((u) => ({
         id: u.id, email: u.email ?? null, phone: u.phone ?? null,
         email_confirmed_at: u.email_confirmed_at ?? null,
         phone_confirmed_at: u.phone_confirmed_at ?? null,
         created_at: u.created_at, updated_at: u.updated_at,
-        app_metadata: u.app_metadata, user_metadata: u.user_metadata,
-      })));
-      if (batch.length < 500) break;
-    }
+        is_anonymous: Boolean(u.is_anonymous), app_metadata: u.app_metadata, user_metadata: u.user_metadata,
+      }));
     const authPath = path.join(snapshotDir, "auth-users.json");
     await writeFile(authPath, JSON.stringify(allUsers), { mode: 0o600, flag: "wx" });
     files.push({ path: "auth-users.json", bytes: (await stat(authPath)).size, sha256: await digestFile(authPath) });
-    const bucketsResult = await admin.storage.listBuckets();
-    assert.ifError(bucketsResult.error);
-    const buckets = bucketsResult.data.map(({ id, name, public: isPublic, file_size_limit, allowed_mime_types }) => ({ id, name, public: isPublic, file_size_limit, allowed_mime_types }));
     const objectManifest = [];
     const safeObjectPath = (bucket, name) => {
       const segments = [bucket, ...name.split("/")];
@@ -134,18 +185,62 @@ try {
             const sha256 = createHash("sha256").update(bytes).digest("hex");
             const relative = path.relative(snapshotDir, localPath).split(path.sep).join("/");
             files.push({ path: relative, bytes: bytes.length, sha256 });
-            objectManifest.push({ bucket: bucket.name, path: name, bytes: bytes.length, sha256 });
+            objectManifest.push({
+              bucket: bucket.name,
+              path: name,
+              bytes: bytes.length,
+              sha256,
+              contentType: downloaded.data.type || entry.metadata?.mimetype || "application/octet-stream",
+              cacheControl: entry.metadata?.cacheControl ?? null,
+            });
           }
           if (listed.data.length < 100) break;
         }
       };
       await walk();
     }
+    const afterAuth = await listAllUsers();
+    const afterStorageInventory = await listStorageInventory();
+    const afterBuckets = await admin.storage.listBuckets();
+    assert.ifError(afterBuckets.error);
+    const currentBuckets = afterBuckets.data.map(({ id, name, public: isPublic, file_size_limit, allowed_mime_types }) => ({ id, name, public: isPublic, file_size_limit, allowed_mime_types }));
+    assert.equal(authFingerprint(afterAuth), initialAuthFingerprint, "Auth users changed during backup; snapshot was not finalized");
+    assert.equal(digestJson(afterStorageInventory), initialStorageFingerprint, "Storage object list changed during backup; snapshot was not finalized");
+    assert.equal(digestJson(currentBuckets), initialBucketFingerprint, "Storage bucket settings changed during backup; snapshot was not finalized");
+    assert.equal(digestJson(objectManifest.map((row) => [row.bucket, row.path]).sort((a, b) => `${a[0]}/${a[1]}`.localeCompare(`${b[0]}/${b[1]}`))), digestJson(initialStorageInventory.map(([bucket, name]) => [bucket, name])), "Storage listing and downloaded file set differ");
+    const authIds = new Set(initialUsers.map((user) => user.id));
+    const storageKeys = new Set(objectManifest.map((object) => `${object.bucket}/${object.path}`));
+    const readAll = async (table, columns) => {
+      const rows = [];
+      for (let offset = 0; ; offset += 500) {
+        const result = await admin.from(table).select(columns).range(offset, offset + 499);
+        assert.ifError(result.error);
+        rows.push(...result.data);
+        if (result.data.length < 500) break;
+      }
+      return rows;
+    };
+    const [reviews, posts, comments, growth, tortoises, notifications, likes] = await Promise.all([
+      readAll("reviews", "user_id"),
+      readAll("tortoise_posts", "author_id,image_paths"),
+      readAll("tortoise_comments", "author_id"),
+      readAll("tortoise_growth_records", "user_id,photo_path,tortoise_id"),
+      readAll("tortoises", "user_id,photo_path"),
+      readAll("tortoise_notifications", "recipient_id"),
+      readAll("tortoise_post_likes", "user_id"),
+    ]);
+    for (const userId of [...reviews.map((r) => r.user_id), ...posts.map((r) => r.author_id), ...comments.map((r) => r.author_id), ...growth.map((r) => r.user_id), ...tortoises.map((r) => r.user_id), ...notifications.map((r) => r.recipient_id), ...likes.map((r) => r.user_id)].filter((id) => id !== null)) {
+      assert.ok(authIds.has(userId), "database Auth UUID reference is missing from the Auth snapshot");
+    }
+    for (const post of posts) for (const objectPath of post.image_paths ?? []) assert.ok(storageKeys.has(`tortoise-post-images/${objectPath}`), "post photo reference is missing from the Storage snapshot");
+    for (const record of growth) if (record.photo_path) assert.ok(storageKeys.has(`tortoise-growth-photos/${record.photo_path}`), "growth photo reference is missing from the Storage snapshot");
+    for (const tortoise of tortoises) if (tortoise.photo_path) assert.ok(storageKeys.has(`tortoise-growth-photos/${tortoise.photo_path}`), "tortoise photo reference is missing from the Storage snapshot");
     const storagePath = path.join(snapshotDir, "storage-manifest.json");
     await writeFile(storagePath, JSON.stringify({ buckets, objects: objectManifest }), { mode: 0o600, flag: "wx" });
     files.push({ path: "storage-manifest.json", bytes: (await stat(storagePath)).size, sha256: await digestFile(storagePath) });
   }
-  const manifest = { format: "like-turtle-backup-v1", projectRef: ref, startedAt, finishedAt: new Date().toISOString(), consistency: "DB dump is transaction-consistent; Auth/Storage exports are API snapshots and may span concurrent changes.", files };
+  const finishedAt = new Date().toISOString();
+  const manifest = { format: "like-turtle-backup-v1", projectRef: ref, startedAt, finishedAt, consistency: "PostgreSQL dump is transaction-consistent using a serializable deferrable snapshot. Auth users, Storage object inventories and bucket settings were hashed before and after export; changed inventories cause the snapshot to remain INCOMPLETE. Cross-service atomicity is not available, and application path references are checked against Storage objects before completion.", inventory: { authUsers: initialUsers.length, authSha256: initialAuthFingerprint, storageObjects: initialStorageInventory.length, storageSha256: initialStorageFingerprint, storageBuckets: buckets.length, bucketSettingsSha256: initialBucketFingerprint }, limitations: ["Auth passwords, identities, MFA factors, signing keys, sessions, and Auth settings are not included; restore generates temporary passwords and requires password reset.", "Supabase-managed database objects and project settings outside public/supabase_migrations plus selected Auth/Storage policies and project-owned triggers require separate managed-service setup."], files };
   await writeFile(path.join(snapshotDir, "manifest.json"), JSON.stringify(manifest, null, 2), { mode: 0o600, flag: "wx" });
   const { unlink } = await import("node:fs/promises");
   await unlink(partial);

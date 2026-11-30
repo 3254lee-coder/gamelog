@@ -6,11 +6,15 @@ cd "$workdir"
 supabase init >/dev/null
 web_pid=""
 restore_workdir=""
+full_restore_workdir=""
 cleanup() {
   if [[ -n "$web_pid" ]]; then kill "$web_pid" 2>/dev/null || true; fi
   (cd "$workdir" && supabase stop --no-backup >/dev/null 2>&1) || true
   if [[ -n "$restore_workdir" ]]; then
     (cd "$restore_workdir" && supabase stop --no-backup >/dev/null 2>&1) || true
+  fi
+  if [[ -n "$full_restore_workdir" ]]; then
+    (cd "$full_restore_workdir" && supabase stop --no-backup >/dev/null 2>&1) || true
   fi
 }
 trap cleanup EXIT
@@ -55,6 +59,7 @@ if ! node "$root/tests/supabase/live.mjs"; then
 fi
 node "$root/tests/supabase/account-browser.mjs"
 node --test "$root/tests/withdrawal-runner.test.mjs"
+node --test "$root/tests/ops-backup-retention.test.mjs"
 
 # Free-tier recovery rehearsal: only synthetic data in ephemeral local projects.
 mkdir -p "$workdir/recovery-backup"
@@ -70,10 +75,11 @@ API_URL="$API_URL" SUPABASE_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" 
   BACKUP_ROOT="$workdir/ops-backup" LT_BACKUP_DOCKER_CLIENT=true \
   node "$root/scripts/ops-backup.mjs" --execute --allow-loopback-test --project-ref abcdefghijklmnopqrst
 backup_dir="$(find "$workdir/ops-backup" -mindepth 1 -maxdepth 1 -type d -name 'lt-backup-*' -print -quit)"
-[[ -n "$backup_dir" && -f "$backup_dir/manifest.json" && -f "$backup_dir/public.dump" && -f "$backup_dir/auth-users.json" && -f "$backup_dir/storage-manifest.json" ]]
+[[ -n "$backup_dir" && -f "$backup_dir/manifest.json" && -f "$backup_dir/public.dump" && -f "$backup_dir/managed-hooks.dump" && -f "$backup_dir/managed-hooks.list" && -f "$backup_dir/auth-users.json" && -f "$backup_dir/storage-manifest.json" ]]
 docker run --rm --volume "$backup_dir:/backup" postgres:17 pg_restore --list /backup/public.dump >/dev/null
-node -e 'const fs=require("node:fs"),crypto=require("node:crypto"),assert=require("node:assert/strict"),p=process.argv[1],m=JSON.parse(fs.readFileSync(p+"/manifest.json","utf8")),s=JSON.parse(fs.readFileSync(p+"/storage-manifest.json","utf8"));assert.equal(m.format,"like-turtle-backup-v1");assert.ok(m.files.some(f=>f.path==="public.dump"&&f.bytes>0));assert.ok(m.files.some(f=>f.path==="auth-users.json"));assert.ok(m.files.some(f=>f.path==="storage-manifest.json"));for(const o of s.objects){const b=fs.readFileSync(p+"/storage/"+o.bucket+"/"+o.path);assert.equal(b.length,o.bytes);assert.equal(crypto.createHash("sha256").update(b).digest("hex"),o.sha256)}' "$backup_dir"
-echo "PASS: guarded backup exporter captured loopback DB, Auth manifest and Storage bytes with SHA-256 checks"
+docker run --rm --volume "$backup_dir:/backup" postgres:17 pg_restore --list /backup/managed-hooks.dump >/dev/null
+node -e 'const fs=require("node:fs"),crypto=require("node:crypto"),assert=require("node:assert/strict"),p=process.argv[1],m=JSON.parse(fs.readFileSync(p+"/manifest.json","utf8")),s=JSON.parse(fs.readFileSync(p+"/storage-manifest.json","utf8"));assert.equal(m.format,"like-turtle-backup-v1");assert.ok(Date.parse(m.startedAt)<=Date.parse(m.finishedAt));assert.ok(m.inventory.authUsers>=0);assert.ok(m.files.some(f=>f.path==="public.dump"&&f.bytes>0));assert.ok(m.files.some(f=>f.path==="managed-hooks.dump"));assert.ok(m.files.some(f=>f.path==="managed-hooks.list"));assert.ok(m.files.some(f=>f.path==="auth-users.json"));assert.ok(m.files.some(f=>f.path==="storage-manifest.json"));for(const o of s.objects){const b=fs.readFileSync(p+"/storage/"+o.bucket+"/"+o.path);assert.equal(b.length,o.bytes);assert.equal(crypto.createHash("sha256").update(b).digest("hex"),o.sha256)}' "$backup_dir"
+echo "PASS: loopback backup captured transactional public schema/data/grants, Auth users, managed Auth/Storage hooks, policies and Storage bytes with SHA-256 checks"
 
 if [[ -n "$web_pid" ]]; then kill "$web_pid" 2>/dev/null || true; web_pid=""; fi
 (cd "$workdir" && supabase stop --no-backup >/dev/null)
@@ -99,5 +105,32 @@ restore_workdir="$(mktemp -d)"
     "select payload->>'label' from recovery_probe.synthetic_records where id='11111111-1111-4111-8111-111111111111'")"
   [[ "$restored_label" == "synthetic restore rehearsal" ]]
   echo "PASS: isolated CLI schema/data backup restored into a fresh local Supabase project"
+  supabase stop --no-backup >/dev/null
+)
+
+# Restore the exact ops-backup snapshot into a third, blank, disposable Supabase project.
+full_restore_workdir="$(mktemp -d)"
+(
+  cd "$full_restore_workdir"
+  supabase init >/dev/null
+  supabase start -x studio,imgproxy,logflare,vector,edge-runtime,realtime,mailpit >/dev/null
+  set -a
+  source <(supabase status -o env)
+  set +a
+  [[ "$API_URL" == http://127.0.0.1:54321 || "$API_URL" == http://localhost:54321 ]]
+  [[ "$DB_URL" == *@127.0.0.1:54322/postgres || "$DB_URL" == *@localhost:54322/postgres ]]
+  cp -a "$backup_dir" "$workdir/corrupt-snapshot"
+  printf 'corrupt' >> "$workdir/corrupt-snapshot/auth-users.json"
+  if SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
+    LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$workdir/corrupt-snapshot" >"$workdir/corrupt-restore.log" 2>&1; then
+    echo "corrupt backup was accepted" >&2
+    exit 1
+  fi
+  [[ -s "$workdir/corrupt-restore.log" ]]
+  untouched_users="$(NODE_PATH="$root/node_modules" API_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" node -e 'const {createClient}=require("@supabase/supabase-js");(async()=>{const c=createClient(process.env.API_URL,process.env.SERVICE_ROLE_KEY);const r=await c.auth.admin.listUsers({page:1,perPage:1});if(r.error)process.exit(2);process.stdout.write(String(r.data.users.length))})()')"
+  [[ "$untouched_users" == "0" ]]
+  echo "PASS: damaged full snapshot was rejected before the isolated target changed"
+  SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
+    LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir"
   supabase stop --no-backup >/dev/null
 )
