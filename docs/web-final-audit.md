@@ -4,9 +4,8 @@
 - 저장소: [3254lee-coder/gamelog](https://github.com/3254lee-coder/gamelog)
 - 검토 브랜치: `dev/web-readiness`
 - 운영 서비스: [like-turtle.vercel.app](https://like-turtle.vercel.app)
-- 최종 기능 검증 커밋: `538922c6b43a874f2565daef77ef25d8973fc296`
-- 최종 감사 문서 커밋: `a1fc27793083401229d0cb81c9dea0ecbec0bdbf`
-- CI #64와 #66은 사용자가 성공을 확인했다. 최종 통합 CI [#78](https://github.com/3254lee-coder/gamelog/actions/runs/46114082422), 감사 문서 CI [#79](https://github.com/3254lee-coder/gamelog/actions/runs/46114351286), 최신 코드·문서 기준 CI [#80](https://github.com/3254lee-coder/gamelog/actions/runs/46114551568)은 모두 성공했다. 2026-11-30 운영 Storage 보호 함수 정의를 반영한 이번 문서 변경은 후속 CI에서 확인한다.
+- 최종 코드 검증 커밋: `4aebda25a78735aad329606662eef4b7ff4fa95c`
+- 통합 최종 CI [#88](https://github.com/3254lee-coder/gamelog/actions/runs/46336435882): 성공. 이전 기준 CI #81 이후 운영정책과 복구 검증을 추가했다.
 - 운영 DB, 실제 회원/Auth/Storage 자료, `main`, Vercel 운영 배포는 변경하지 않았다. 자동 탈퇴는 활성화하지 않았다.
 
 ## 1. 기존 GAMELOG `reviews` 테이블
@@ -125,3 +124,37 @@ CI 합성 복구는 Auth ID 2개, posts, parent/reply, GAMELOG review, tortoise/
 탈퇴 장애 시 자동 처리를 끄고 pending 상태를 보존한다. Storage DB 테이블 직접 삭제나 GUC 우회를 하지 않는다. 소유권이 의심되는 파일은 멈춘다. 익명화 이후 오류는 원문을 복원하지 않고 같은 승인된 요청을 서버에서 재시도한다. 사진 일부가 이미 삭제되었을 수 있고 사이트 롤백으로 복구되지 않음을 사용자에게 안내한다. 상세 절차는 [탈퇴 운영 문서](./withdrawal.md).
 
 009은 managed auth.users에 UPDATE trigger를 추가하는 후보이므로, 별도 동등 환경에서 metadata update, 로그인/토큰 갱신, 탈퇴처리 간 호환성을 CI로 확인한다. 운영에는 적용하지 않았다. 최신 CI가 성공하면 개발 브랜치 코드 검토가 가능하지만 운영 배포 승인 상태는 아니다. 무료 자동 백업/안전한 원격 보관, 운영 Auth ID 보존, 실제 복구점, 법률 검토, 운영 Storage API 호출은 미확인/미실행이다. 운영 반영 전 checklist와 다섯 개 독립 승인 칸은 docs/operational-approval.md에 작성했다.
+
+
+## 2026-11-30 최종 후속 검증
+
+### 완료된 검증 — CI #88
+
+격리 로컬 Supabase(Auth, Storage API, PostgREST)에서 001~009를 적용하고 앱 build/type-check, dependency audit, ESLint, 회귀 시나리오를 성공했다. 전체 운영 스키마를 그대로 복제한 것이 아니라 제공된 읽기 전용 운영 metadata로 구성한 production-shaped fixture라는 제한은 유지된다.
+
+- Storage 보호: 합성 파일 업로드, postgres SQL role의 직접 storage.objects DELETE가 제공된 protect_delete와 같은 default GUC 조건에서 42501로 거부, Storage API remove 후 실제 파일 미존재 확인. GUC=true로 우회 시도는 하지 않았다.
+- 신고 시간당 10건/중복 제한/신고자 정보 보호, block 방향 분리, 비회원 공개 열람, 관리자 moderation과 일반 회원 거부, 게시글 CRUD/검색/정렬/페이지네이션/좋아요/댓글·답글 알림, growth/photo CRUD가 통과했다.
+- 탈퇴 요청 대기부터 post/comment/growth/like/report/block, Storage 업로드, Auth metadata 변경, 새 로그인을 거부했고 직접 취소 API는 42501 또는 빈 결과로 차단됐다. UI는 queued 응답 후 로컬 로그아웃 및 pending 안내를 표시했다. 이미 열려 있는 타 기기의 JWT로 인증 상태 조회가 남을 수 있으나 가드된 쓰기는 거부된다.
+- 실제 Supabase Storage API 삭제 실패 주입 시 Auth 사용자는 보존되고 재시도 후 완료됐다. 기존 direct Auth 삭제 경로는 준비된 요청이 없으면 거부됐다. A의 단독 댓글·본문·사진·성장/개체·리뷰 삭제, 다른 회원의 답글/사진 보존이 통과했다.
+- 모바일 가입·약관 동의·프로필, 게시글/사진/수정/삭제·댓글/답글/좋아요·성장기록·가이드와 관리자 권한 화면, 데스크톱 비밀번호 재설정/로그인이 통과했다.
+- 백업 복구는 서로 다른 두 loopback Supabase 프로젝트에서 합성 Auth A/B UUID, 게시글, 부모 댓글/타 회원 답글, GAMELOG 리뷰, tortoise/growth, 게시/성장 사진을 재생성했다. createUser id override로 합성 Auth UUID를 보존하고 FK/parent/tortoise/Storage 경로 및 파일 바이트를 확인했다. 별도 recovery_probe schema/data CLI dump도 신선한 프로젝트에 복원됐다.
+
+CI #82~#87의 실패는 새 테스트의 임시 버킷 충돌, fixture 기본 키/SDK 응답 기대, 합성 데이터 fixture 참조·이메일 작성 문제였다. 실패를 확인할 때마다 fixture/test만 수정했으며 최종 #88에서 통합 전체가 성공했다. 해당 실패는 운영 DB/회원 변경 또는 서비스 회귀가 아니었다.
+
+### 변경 파일
+
+- 기능/정책: app/login/page.tsx, app/privacy/page.tsx, app/terms/page.tsx, components/member-safety.tsx
+- 개발 migration: supabase/migrations/009_pending_withdrawal_lock.sql
+- 검증: tests/supabase/fixture.sql, tests/supabase/live.mjs, tests/supabase/backup-restore.mjs, tests/supabase/storage-protection.mjs, tests/supabase/run.sh
+- 운영 문서: docs/release.md, docs/withdrawal.md, docs/web-final-audit.md, docs/operational-approval.md
+
+### 운영에 남은 검증과 위험
+
+1. 운영 DB/Auth/Storage 백업을 실행하지 않았고 실제 운영 복구점은 없다. Free 플랜 자동 일일 백업도 없다. 하루/30일은 후보 목표이며 안전한 무료 오프사이트 보관, 자동 실패 알림, 실측 RPO/RTO는 마련되지 않았다.
+2. CI는 local Supabase version에서 Auth trigger를 확인했다. 운영의 실제 Auth version에 009를 적용하는 일은 승인 후 별도 동등 프로젝트에서 재검증해야 한다. 운영 Storage API 호출/권한과 GUC를 설정할 수 있는 모든 함수·role의 전체 목록은 직접 검증하지 않았다. 애플리케이션 코드 검색에서는 GUC 설정 호출을 찾지 못했다.
+3. 익명화 뒤 파일 삭제가 성공하고 Auth 삭제가 실패하면 데이터 원문은 복구되지 않고 사진 일부가 없어질 수 있다. 동일 요청을 수동 재시도해야 하며 파일 원본 백업이 없다면 사진 복구는 불가능하다.
+4. 현재 브라우저 로컬 세션은 로그아웃하지만 이미 발급된 다른 기기 JWT를 즉시 revoke 하지는 않는다. 제한 트리거는 앱 데이터/Auth profile/photo 쓰기를 거부한다. 삭제 전까지 공개 게시물 및 일반 허용 읽기는 남을 수 있다.
+5. 합성 UUID 보존 테스트는 성공했지만 운영계정·Auth password hashes/세션의 실제 export/restore를 시험하지 않았다. 새 계정으로 만든 경우 비밀번호 재설정 절차가 필요하다.
+6. 약관/개인정보 문서와 가입 버전은 2026-11-30으로 맞췄다. 기존 회원에게 개정 고지/재동의가 필요한지, 백업 중 개인정보 보관 근거와 분리보관/파기 절차는 운영자가 확정하고 필요한 개인정보·법률 검토를 받아야 한다.
+
+**최종 의견:** 개발 브랜치의 기술 검증은 #88 통과. 코드 검토와 승인 요청은 가능하지만 운영 migration/main merge/배포/자동 탈퇴 활성화는 아직 보류한다. 무료 운영 백업·실제 복구점, 운영 Auth/Storage 동등 환경 검증, 개인정보 백업 보유 정책과 담당자가 확정되어야 한다. 승인 체크와 서명 칸은 docs/operational-approval.md에 있다.
