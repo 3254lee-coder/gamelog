@@ -4,10 +4,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
-import { createWriteStream } from "node:fs";
-import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { pipeline } from "node:stream/promises";
 import { createClient } from "@supabase/supabase-js";
 
 const args = process.argv.slice(2);
@@ -57,13 +55,14 @@ if (!isLoopback) {
   });
   assert.equal(code, 0, "BACKUP_ROOT must be on a fully encrypted BitLocker volume");
 }
-if (!isLoopback) assert.ok(serviceKey, "service role key is required");
+assert.ok(serviceKey, "SUPABASE_SERVICE_ROLE_KEY is required for an executed snapshot");
 const targetRoot = path.resolve(root);
 await mkdir(targetRoot, { recursive: true, mode: 0o700 });
 const rootInfo = await stat(targetRoot);
 assert.ok(rootInfo.isDirectory(), "BACKUP_ROOT must be a directory");
 const snapshotDir = path.join(targetRoot, `lt-backup-${iso}-${ref}`);
 await mkdir(snapshotDir, { mode: 0o700 });
+const startedAt = new Date().toISOString();
 const partial = path.join(snapshotDir, "INCOMPLETE");
 await writeFile(partial, "Export started; do not restore this folder unless manifest.json exists.\n", { mode: 0o600 });
 const digestFile = async (filename) => createHash("sha256").update(await readFile(filename)).digest("hex");
@@ -81,7 +80,7 @@ try {
   const dbEnv = { ...process.env, PGPASSWORD: pgpass, PGSSLMODE: isLoopback ? "disable" : "require" };
   await run("pg_dump", ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--schema=public", "--no-owner", "--no-acl", "--file", dumpPath], dbEnv);
   const files = [{ path: "public.dump", bytes: (await stat(dumpPath)).size, sha256: await digestFile(dumpPath) }];
-  if (!isLoopback) {
+  {
     const admin = createClient(api.origin, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const allUsers = [];
     for (let page = 1; ; page++) {
@@ -138,13 +137,8 @@ try {
     const storagePath = path.join(snapshotDir, "storage-manifest.json");
     await writeFile(storagePath, JSON.stringify({ buckets, objects: objectManifest }), { mode: 0o600, flag: "wx" });
     files.push({ path: "storage-manifest.json", bytes: (await stat(storagePath)).size, sha256: await digestFile(storagePath) });
-  } else {
-    // Synthetic CI export proves the DB dump path without creating any production-shaped user data.
-    const probe = path.join(snapshotDir, "loopback-only.json");
-    await writeFile(probe, JSON.stringify({ loopback: true, exportedAt: new Date().toISOString() }), { mode: 0o600, flag: "wx" });
-    files.push({ path: "loopback-only.json", bytes: (await stat(probe)).size, sha256: await digestFile(probe) });
   }
-  const manifest = { format: "like-turtle-backup-v1", projectRef: ref, startedAt: new Date().toISOString(), finishedAt: new Date().toISOString(), consistency: "DB dump is transaction-consistent; Auth/Storage exports are API snapshots and may span concurrent changes.", files };
+  const manifest = { format: "like-turtle-backup-v1", projectRef: ref, startedAt, finishedAt: new Date().toISOString(), consistency: "DB dump is transaction-consistent; Auth/Storage exports are API snapshots and may span concurrent changes.", files };
   await writeFile(path.join(snapshotDir, "manifest.json"), JSON.stringify(manifest, null, 2), { mode: 0o600, flag: "wx" });
   const { unlink } = await import("node:fs/promises");
   await unlink(partial);
