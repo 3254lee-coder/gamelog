@@ -63,7 +63,15 @@ for (const entry of manifest.files) {
   fail(bytes.length === entry.bytes && digest(bytes) === entry.sha256, `snapshot integrity mismatch: ${entry.path}`);
   verifiedFiles.set(entry.path, bytes);
 }
-fail(verifiedFiles.has("public.dump") && verifiedFiles.has("public.list") && verifiedFiles.has("managed-hooks.dump") && verifiedFiles.has("managed-hooks.list") && verifiedFiles.has("auth-users.json") && verifiedFiles.has("storage-manifest.json"), "snapshot is missing a required restore component");
+fail(verifiedFiles.has("public.dump") && verifiedFiles.has("public.list") && verifiedFiles.has("managed-hooks.dump") && verifiedFiles.has("managed-hooks.list") && verifiedFiles.has("managed-hooks-preupload.list") && verifiedFiles.has("managed-hooks-deferred.list") && verifiedFiles.has("auth-users.json") && verifiedFiles.has("storage-manifest.json"), "snapshot is missing a required restore component");
+const fullHookEntries = verifiedFiles.get("managed-hooks.list").toString("utf8").split(/\r?\n/).filter((line) => /^\d+;/.test(line));
+const preUploadHookEntries = verifiedFiles.get("managed-hooks-preupload.list").toString("utf8").split(/\r?\n/).filter((line) => /^\d+;/.test(line));
+const deferredGuardEntries = verifiedFiles.get("managed-hooks-deferred.list").toString("utf8").split(/\r?\n/).filter((line) => /^\d+;/.test(line));
+const partitionedHookEntries = [...preUploadHookEntries, ...deferredGuardEntries];
+fail(partitionedHookEntries.length === fullHookEntries.length
+  && new Set(partitionedHookEntries).size === fullHookEntries.length
+  && fullHookEntries.every((line) => partitionedHookEntries.includes(line)),
+"managed Auth/Storage restore phases do not partition the complete hook inventory");
 try {
   await access(path.join(snapshotDir, "INCOMPLETE"));
   fail(false, "snapshot is marked INCOMPLETE");
@@ -189,18 +197,10 @@ if (dockerClient) {
   const archiveDir = path.dirname(snapshotDir);
   const archiveName = path.basename(snapshotDir);
   await run("docker", ["run", "--rm", "--network", "host", "--volume", `${archiveDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_restore", ...pgArgs.map((arg) => arg === "/backup/public.list" ? `/backup/${archiveName}/public.list` : arg === "/backup/public.dump" ? `/backup/${archiveName}/public.dump` : arg)], pgEnv, "public database restore");
-  await run("docker", ["run", "--rm", "--network", "host", "--volume", `${archiveDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_restore", "--exit-on-error", "--no-owner", "--use-list", `/backup/${archiveName}/managed-hooks.list`, "--dbname", databaseName, "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), `/backup/${archiveName}/managed-hooks.dump`], pgEnv, "managed Auth/Storage hook restore");
-  const hookCounts = await runCapture("docker", ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-XAt", "-c", "select (select count(*) from pg_trigger where not tgisinternal and tgname in ('lt_finish_withdrawal','lt_deny_pending_auth_update','lt_check_photo_write','lt_deny_pending_photo_write'))::text || '|' || (select count(*) from pg_policies where schemaname='storage' and tablename='objects')::text || '|' || (select (has_table_privilege('anon','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','INSERT') and has_table_privilege('authenticated','public.tortoise_posts','UPDATE') and has_table_privilege('authenticated','public.tortoise_posts','DELETE'))::text)"], pgEnv);
-  const [triggerCount, storagePolicyCount, publicPostGrants] = hookCounts.split("|");
-  fail(Number(triggerCount) >= 4 && Number(storagePolicyCount) > 0 && publicPostGrants === "true", "restored managed Auth/Storage triggers, policies, or representative API grants are incomplete");
-  await run("docker", ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-X", "-c", "NOTIFY pgrst, 'reload schema'"], pgEnv);
+  await run("docker", ["run", "--rm", "--network", "host", "--volume", `${archiveDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_restore", "--exit-on-error", "--no-owner", "--use-list", `/backup/${archiveName}/managed-hooks-preupload.list`, "--dbname", databaseName, "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), `/backup/${archiveName}/managed-hooks.dump`], pgEnv, "managed Auth/Storage policy restore");
 } else {
   await run("pg_restore", [...pgArgs.slice(0, -3), "--use-list", path.join(snapshotDir, "public.list"), path.join(snapshotDir, "public.dump")], pgEnv);
-  await run("pg_restore", ["--exit-on-error", "--no-owner", "--use-list", path.join(snapshotDir, "managed-hooks.list"), "--dbname", databaseName, "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), path.join(snapshotDir, "managed-hooks.dump")], pgEnv);
-  const hookCounts = await runCapture("psql", ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-XAt", "-c", "select (select count(*) from pg_trigger where not tgisinternal and tgname in ('lt_finish_withdrawal','lt_deny_pending_auth_update','lt_check_photo_write','lt_deny_pending_photo_write'))::text || '|' || (select count(*) from pg_policies where schemaname='storage' and tablename='objects')::text || '|' || (select (has_table_privilege('anon','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','INSERT') and has_table_privilege('authenticated','public.tortoise_posts','UPDATE') and has_table_privilege('authenticated','public.tortoise_posts','DELETE'))::text)"], pgEnv);
-  const [triggerCount, storagePolicyCount, publicPostGrants] = hookCounts.split("|");
-  fail(Number(triggerCount) >= 4 && Number(storagePolicyCount) > 0 && publicPostGrants === "true", "restored managed Auth/Storage triggers, policies, or representative API grants are incomplete");
-  await run("psql", ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-X", "-c", "NOTIFY pgrst, 'reload schema'"], pgEnv);
+  await run("pg_restore", ["--exit-on-error", "--no-owner", "--use-list", path.join(snapshotDir, "managed-hooks-preupload.list"), "--dbname", databaseName, "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), path.join(snapshotDir, "managed-hooks.dump")], pgEnv, "managed Auth/Storage policy restore");
 }
 
 const clientsByUser = new Map();
@@ -262,6 +262,43 @@ for (const [key, object] of objectMap) {
   const downloaded = await admin.storage.from(object.bucket).download(object.path);
   assert.ifError(downloaded.error);
   fail(digest(Buffer.from(await downloaded.data.arrayBuffer())) === object.sha256, `restored Storage bytes differ: ${key}`);
+}
+
+const deferredListPath = path.join(snapshotDir, "managed-hooks-deferred.list");
+if (dockerClient) {
+  const archiveDir = path.dirname(snapshotDir);
+  const archiveName = path.basename(snapshotDir);
+  await run("docker", ["run", "--rm", "--network", "host", "--volume", `${archiveDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_restore", "--exit-on-error", "--no-owner", "--use-list", `/backup/${archiveName}/managed-hooks-deferred.list`, "--dbname", databaseName, "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), `/backup/${archiveName}/managed-hooks.dump`], pgEnv, "deferred withdrawal guard restore");
+} else {
+  await run("pg_restore", ["--exit-on-error", "--no-owner", "--use-list", deferredListPath, "--dbname", databaseName, "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), path.join(snapshotDir, "managed-hooks.dump")], pgEnv, "deferred withdrawal guard restore");
+}
+const hookCounts = await runCapture(dockerClient ? "docker" : "psql", dockerClient
+  ? ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-XAt", "-c", "select (select count(*) from pg_trigger where not tgisinternal and tgname in ('lt_finish_withdrawal','lt_deny_pending_auth_update','lt_check_photo_write','lt_deny_pending_photo_write'))::text || '|' || (select count(*) from pg_policies where schemaname='storage' and tablename='objects')::text || '|' || (select (has_table_privilege('anon','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','INSERT') and has_table_privilege('authenticated','public.tortoise_posts','UPDATE') and has_table_privilege('authenticated','public.tortoise_posts','DELETE'))::text"]
+  : ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-XAt", "-c", "select (select count(*) from pg_trigger where not tgisinternal and tgname in ('lt_finish_withdrawal','lt_deny_pending_auth_update','lt_check_photo_write','lt_deny_pending_photo_write'))::text || '|' || (select count(*) from pg_policies where schemaname='storage' and tablename='objects')::text || '|' || (select (has_table_privilege('anon','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','INSERT') and has_table_privilege('authenticated','public.tortoise_posts','UPDATE') and has_table_privilege('authenticated','public.tortoise_posts','DELETE'))::text"], pgEnv);
+const [triggerCount, storagePolicyCount, publicPostGrants] = hookCounts.split("|");
+fail(Number(triggerCount) >= 4 && Number(storagePolicyCount) > 0 && publicPostGrants === "true", "restored managed Auth/Storage triggers, policies, or representative API grants are incomplete");
+await run(dockerClient ? "docker" : "psql", dockerClient
+  ? ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-X", "-c", "NOTIFY pgrst, 'reload schema'"]
+  : ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-X", "-c", "NOTIFY pgrst, 'reload schema'"], pgEnv);
+
+const pendingResult = await admin.from("lt_withdrawals").select("owner_id").not("started_at", "is", null);
+assert.ifError(pendingResult.error);
+const pendingIds = new Set((pendingResult.data ?? []).map((row) => row.owner_id));
+for (const userId of pendingIds) {
+  const user = users.find((row) => row.id === userId);
+  const client = clientsByUser.get(userId);
+  if (!user || !client) continue;
+  const credentials = user.email ? { email: user.email, password: restoredPasswords.get(userId) }
+    : user.phone ? { phone: user.phone, password: restoredPasswords.get(userId) } : null;
+  if (credentials) {
+    const fresh = createClient(api.origin, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const deniedLogin = await fresh.auth.signInWithPassword(credentials);
+    fail(Boolean(deniedLogin.error), "pending withdrawal account could sign in after full restore");
+  }
+  const deniedWrite = await client.from("tortoise_posts").insert({
+    author_id: userId, category: "free", title: "복원 보호 점검", content: "복원 격리환경 합성 쓰기 차단 검사"
+  });
+  fail(Boolean(deniedWrite.error), "pending withdrawal account could write after full restore");
 }
 if (users.length > 1 && objectMap.size) {
   const other = [...clientsByUser.entries()].find(([id]) => id !== [...objectMap.keys()].map((key) => objectMap.get(key).path.split("/")[0])[0]);
