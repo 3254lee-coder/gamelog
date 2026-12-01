@@ -84,6 +84,7 @@ const runCapture = (command, commandArgs, env) => new Promise((resolve, reject) 
   child.once("error", reject);
   child.once("exit", (code) => code === 0 ? resolve(output.trim()) : reject(new Error(`${command} failed with exit ${code}`)));
 });
+let phase = "project metadata and initial inventories";
 try {
   const admin = createClient(api.origin, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const listAllUsers = async () => {
@@ -136,6 +137,7 @@ try {
     assert.match(output, /^[0-9A-F]+\/[0-9A-F]+$/i, "database WAL position could not be verified");
     return output;
   };
+  phase = "public database snapshot dump and WAL consistency check";
   const databaseLsnBeforeDump = await readDatabaseLsn();
   const dumpArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--serializable-deferrable", "--schema=public", "--schema=supabase_migrations", "--no-owner", "--file", dockerTestClient ? "/backup/public.dump" : dumpPath];
   if (dockerTestClient) {
@@ -167,6 +169,7 @@ try {
   const publicListPath = path.join(snapshotDir, "public.list");
   await writeFile(publicListPath, `${publicEntries.join("\n")}\n`, { mode: 0o600, flag: "wx" });
   files.push({ path: "public.list", bytes: (await stat(publicListPath)).size, sha256: await digestFile(publicListPath) });
+  phase = "managed Auth and Storage hook inventory";
   const managedHooksPath = path.join(snapshotDir, "managed-hooks.dump");
   const hooksArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--schema=auth", "--schema=storage", "--schema-only", "--section=post-data", "--no-owner", "--no-acl", "--file", dockerTestClient ? "/backup/managed-hooks.dump" : managedHooksPath];
   if (dockerTestClient) await run("docker", [...dockerPrefix, "pg_dump", ...hooksArgs], dbEnv);
@@ -205,6 +208,7 @@ try {
   files.push({ path: "managed-hooks.list", bytes: (await stat(hookListPath)).size, sha256: await digestFile(hookListPath) });
   files.push({ path: "managed-hooks-preupload.list", bytes: (await stat(preUploadHookListPath)).size, sha256: await digestFile(preUploadHookListPath) });
   files.push({ path: "managed-hooks-deferred.list", bytes: (await stat(deferredGuardListPath)).size, sha256: await digestFile(deferredGuardListPath) });
+  phase = "Auth manifest and Storage object byte export";
   const storageTransfer = { baseline: null, downloadedObjects: 0, downloadedBytes: 0, reusedObjects: 0, reusedBytes: 0 };
   {
     const allUsers = initialUsers.map(toBackupAuthUser);
@@ -312,6 +316,7 @@ try {
       };
       await walk();
     }
+    phase = "cross-service inventory and relational reference verification";
     const afterAuth = await listAllUsers();
     const afterStorageInventory = await listStorageInventory();
     const afterBuckets = await admin.storage.listBuckets();
@@ -352,6 +357,7 @@ try {
     await writeFile(storagePath, JSON.stringify({ buckets, objects: objectManifest }), { mode: 0o600, flag: "wx" });
     files.push({ path: "storage-manifest.json", bytes: (await stat(storagePath)).size, sha256: await digestFile(storagePath) });
   }
+  phase = "snapshot manifest finalization";
   const finishedAt = new Date().toISOString();
   const manifest = { format: "like-turtle-backup-v1", projectRef: ref, startedAt, finishedAt, databaseLsn: { beforeDump: databaseLsnBeforeDump, afterDump: databaseLsnAfterDump }, storageTransfer, consistency: "The public database dump uses a serializable-deferrable transaction snapshot. PostgreSQL WAL position is read immediately before and after the dump; any movement leaves the snapshot incomplete. Auth users, Storage object inventories and bucket settings are hashed before and after export; changed inventories leave the snapshot incomplete. Cross-service atomicity is not available, and application path references are checked against Storage objects before completion.", inventory: { authUsers: initialUsers.length, authSha256: initialAuthFingerprint, storageObjects: initialStorageInventory.length, storageSha256: initialStorageFingerprint, storageBuckets: buckets.length, bucketSettingsSha256: initialBucketFingerprint }, limitations: ["Auth passwords, identities, MFA factors, signing keys, sessions, and Auth settings are not included; restore generates temporary passwords and requires password reset.", "Supabase-managed database objects and project settings outside public/supabase_migrations plus selected Auth/Storage policies and project-owned triggers require separate managed-service setup."], files };
   await writeFile(path.join(snapshotDir, "manifest.json"), JSON.stringify(manifest, null, 2), { mode: 0o600, flag: "wx" });
@@ -359,7 +365,8 @@ try {
   await unlink(partial);
   console.log(`PASS: backup snapshot completed; files=${files.length}; personal data was not printed`);
 } catch (error) {
-  console.error(`Backup incomplete; preserve the partial snapshot for operator review. Error category: ${error.name ?? "unknown"}.`);
+  const code = typeof error?.code === "string" && /^[A-Z0-9_]{1,32}$/.test(error.code) ? error.code : "none";
+  console.error(`Backup incomplete; preserve the partial snapshot for operator review. Phase: ${phase}; category: ${error.name ?? "unknown"}; code: ${code}.`);
   process.exitCode = 1;
 }
 
