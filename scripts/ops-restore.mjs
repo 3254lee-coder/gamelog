@@ -137,7 +137,12 @@ const run = (command, commandArgs, env, label = command) => new Promise((resolve
         .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
         .replace(/(?:DETAIL|CONTEXT|STATEMENT):.*$/i, "[details omitted]")
         .replace(/(invalid input syntax for type [^:]+:)\s*['\"][^'\"]*['\"]/i, "$1 [value omitted]"));
-    reject(new Error(`${label} failed with exit ${code}${diagnostic.length ? `: ${diagnostic.join(" | ")}` : ""}`));
+    const stages = `${stderr}\n${stdout}`.split(/\r?\n/)
+      .filter((line) => /^pg_restore:/i.test(line))
+      .map((line) => /creating schema/i.test(line) ? "schema" : /creating table data|processing data/i.test(line) ? "table-data" : /creating table/i.test(line) ? "table" : /creating (?:index|constraint)/i.test(line) ? "index-or-constraint" : /creating (?:function|trigger|policy)/i.test(line) ? "function-trigger-policy" : /connecting/i.test(line) ? "connect" : "other")
+      .slice(-12);
+    const detail = diagnostic.length ? diagnostic.join(" | ") : `stdoutBytes=${Buffer.byteLength(stdout)} stderrBytes=${Buffer.byteLength(stderr)} stages=${stages.join(",") || "none"}`;
+    reject(new Error(`${label} failed with exit ${code}: ${detail}`));
   });
 });
 const runCapture = (command, commandArgs, env) => new Promise((resolve, reject) => {
