@@ -33,7 +33,7 @@ psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$root/tests/supabase/fixture.s
 apply_test_migrations() {
   for file in "$root"/supabase/migrations/*.sql; do
     if [[ "$(basename "$file")" == "001_moderation.sql" ]]; then
-      local synthetic_file="$workdir/001_moderation.synthetic.sql"
+      local synthetic_file="$workdir/001_moderation.synthetic.$(node -e 'process.stdout.write(require("node:crypto").randomUUID())').sql"
       node "$root/tests/supabase/sanitize-admin-migration.mjs" "$file" "$synthetic_file" "$TEST_ADMIN_ID"
       psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$synthetic_file"
     else
