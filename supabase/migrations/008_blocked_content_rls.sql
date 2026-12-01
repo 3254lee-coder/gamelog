@@ -42,6 +42,7 @@ using (
   and exists (
     select from public.tortoise_comments c
     where c.id = tortoise_notifications.comment_id
+      and (c.author_id is null or not public.lt_is_blocked_author(c.author_id))
   )
 );
 
