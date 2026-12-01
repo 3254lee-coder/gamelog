@@ -46,6 +46,6 @@ if (mode === "prepare") {
 } else {
   const fixture = JSON.parse(await readFile(file, "utf8"));
   const key = parseLedgerKey(process.env.WITHDRAWAL_TOMBSTONE_KEY);
-  await appendWithdrawalTombstone(process.env.WITHDRAWAL_TOMBSTONE_PATH, fixture.owner, key, process.env.WITHDRAWAL_TOMBSTONE_SCOPE, process.env.WITHDRAWAL_TOMBSTONE_HEAD_PATH, "2026-12-01T00:00:00.000Z");
+  await appendWithdrawalTombstone(process.env.WITHDRAWAL_TOMBSTONE_PATH, fixture.owner, key, process.env.WITHDRAWAL_TOMBSTONE_SCOPE, process.env.WITHDRAWAL_TOMBSTONE_HEAD_PATH, new Date().toISOString());
   console.log("PASS: recorded synthetic post-snapshot withdrawal in independent ledger");
 }
