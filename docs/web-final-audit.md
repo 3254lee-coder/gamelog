@@ -206,7 +206,7 @@ CI #82~#87의 실패는 새 테스트의 임시 버킷 충돌, fixture 기본 �
 
 이 부록은 본문의 과거 기준일·CI 번호를 당시 기록으로 보존하면서 현재 상태를 추가한다.
 
-- 개발 브랜치 기준 HEAD: `3a92e8abaafc96fb036f2bb654c1f9ed8cf42382`. GitHub Actions CI #155 성공 ([실행 기록](https://github.com/3254lee-coder/gamelog/actions/runs/46606134754)). 테스트는 합성 데이터만 사용한 격리 로컬 Supabase다.
+- 검증 대상 기능 코드 SHA: `3a92e8abaafc96fb036f2bb654c1f9ed8cf42382`. GitHub Actions CI #155 성공 ([실행 기록](https://github.com/3254lee-coder/gamelog/actions/runs/46606134754)). 테스트는 합성 데이터만 사용한 격리 로컬 Supabase다.
 - 같은 SHA의 Vercel Preview는 READY로 빌드됐으나 브라우저 점검에서 홈페이지 인기·최신 게시물 데이터 로드가 실패했다. 커뮤니티 목록은 빈 목록 상태를 표시했고 로그인·회원가입 화면은 렌더링됐다. 실제 가입·이메일 전달·redirect 왕복은 실행하지 않았다.
 - 별도 관리형 테스트 Supabase에는 001~010 이력이 기록돼 있으나, 현재 앱이 기대하는 홈페이지 데이터 구성요소와 사진 버킷 구성이 갖춰지지 않아 Preview의 실제 API 연결을 완료 판정할 수 없다. 테스트 계정이나 Storage 객체를 추가 생성하지 않았다.
 - 원장/복구 관련 추가 로컬 단위시험 5개가 통과했다. 로컬 통합 테스트 설치는 Windows sandbox의 pnpm symlink 권한 오류 및 테스트 패키지 의존성 미설치로 실행되지 않았다. CI #155의 통합 성공과 이 로컬 결과는 구분한다.
