@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { appendWithdrawalTombstone, parseLedgerKey, readTombstoneLedger } from "../lib/withdrawal-tombstones.mjs";
+import { appendWithdrawalTombstone, assertLedgerOutsideSnapshot, parseLedgerKey, readTombstoneLedger } from "../lib/withdrawal-tombstones.mjs";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -35,6 +35,22 @@ test("external tombstone ledger is append-only, idempotent and identifies only w
 
     await writeFile(file, raw.replace(/\n$/, "") + "\n{}");
     await assert.rejects(readTombstoneLedger(file, key, SCOPE, head));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("restore requires the ledger and head checkpoint outside the snapshot tree", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "lt-snapshot-path-"));
+  const snapshot = path.join(directory, "backup");
+  const outside = path.join(directory, "withdrawals.jsonl");
+  const inside = path.join(snapshot, "withdrawals.jsonl");
+  try {
+    await mkdir(snapshot);
+    await writeFile(outside, "outside");
+    await writeFile(inside, "inside");
+    assert.equal(path.basename(await assertLedgerOutsideSnapshot(outside, snapshot)), path.basename(outside));
+    await assert.rejects(assertLedgerOutsideSnapshot(inside, snapshot), /outside the backup snapshot/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
