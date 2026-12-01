@@ -136,6 +136,7 @@ const run = (command, commandArgs, env, label = command) => new Promise((resolve
         .replace(/\b[0-9a-f]{8}-[0-9a-f-]{27}\b/gi, "[uuid]")
         .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
         .replace(/(?:DETAIL|CONTEXT|STATEMENT):.*$/i, "[details omitted]")
+        .replace(/relation\s+(?:\x22[^\x22]+\x22|\x27[^\x27]+\x27)/gi, "relation [object]")
         .replace(/(invalid input syntax for type [^:]+:)\s*['\"][^'\"]*['\"]/i, "$1 [value omitted]"));
     const stages = `${stderr}\n${stdout}`.split(/\r?\n/)
       .filter((line) => /^pg_restore:/i.test(line))
@@ -147,7 +148,7 @@ const run = (command, commandArgs, env, label = command) => new Promise((resolve
       .replace(/(?:DETAIL|CONTEXT|STATEMENT):.*$/i, "[details omitted]")
       .replace(/\/(?:home|tmp|var)\/\S+/g, "[path]")
       .replace(/\x27[^\x27]{0,200}\x27|\x22[^\x22]{0,200}\x22/g, "[value omitted]"));
-    const detail = diagnostic.length ? diagnostic.join(" | ") : safeOutput.join(" | ") || `stdoutBytes=${Buffer.byteLength(stdout)} stderrBytes=${Buffer.byteLength(stderr)} stages=${stages.join(",") || "none"}`;
+    const detail = (diagnostic.length ? diagnostic.join(" | ") : safeOutput.join(" | ") || "stdoutBytes=" + Buffer.byteLength(stdout) + " stderrBytes=" + Buffer.byteLength(stderr)) + " stages=" + (stages.join(",") || "none");
     reject(new Error(`${label} failed with exit ${code}: ${detail}`));
   });
 });
