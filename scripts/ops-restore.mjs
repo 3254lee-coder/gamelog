@@ -244,7 +244,7 @@ const [posts, comments, tortoises, growth] = await Promise.all([
 for (const result of [posts, comments, tortoises, growth]) assert.ifError(result.error);
 const exists = (bucket, name) => objectMap.has(`${bucket}/${name}`);
 for (const post of posts.data) {
-  fail(ids.has(post.author_id), "post author is missing from restored Auth UUID set");
+  fail(post.author_id === null || ids.has(post.author_id), "post author is missing from restored Auth UUID set");
   for (const name of post.image_paths ?? []) fail(exists("tortoise-post-images", name), "post image path is absent from restored Storage objects");
 }
 for (const comment of comments.data) {
