@@ -222,7 +222,7 @@ assert.equal(ok(await admin.auth.admin.getUserById(A.id)).user.id,A.id);
 const pendingRead=await A.client.from("tortoise_notifications").update({read_at:null})
   .eq("id",ownNotice.id).eq("recipient_id",A.id);
 if(pendingRead.error)assertWithdrawalWriteBlocked(pendingRead);
-assert.equal(ok(await admin.from("tortoise_notifications").select("read_at").eq("id",ownNotice.id).single()).read_at,ownNoticeReadAt,
+assert.equal(Date.parse(ok(await admin.from("tortoise_notifications").select("read_at").eq("id",ownNotice.id).single()).read_at),Date.parse(ownNoticeReadAt),
   "pending member notification update must not reach the database");
 assert.deepEqual(ok(await A.client.from("tortoises").select("id").eq("id",turtle.id)),[],"pending member must not directly read private tortoise data");
 assert.deepEqual(ok(await A.client.from("tortoise_growth_records").select("id").eq("user_id",A.id)),[],"pending member must not directly read growth records");
