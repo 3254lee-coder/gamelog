@@ -134,14 +134,14 @@ create policy own_notifications_update on public.tortoise_notifications for upda
 grant select,update on public.tortoise_notifications to authenticated;
 
 alter table public.tortoises enable row level security;
-create policy own_tortoises_select on public.tortoises for select to authenticated using(user_id=auth.uid());
+create policy tortoises_select_own on public.tortoises for select to authenticated using(user_id=auth.uid());
 create policy own_tortoises_insert on public.tortoises for insert to authenticated with check(user_id=auth.uid());
 create policy own_tortoises_update on public.tortoises for update to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
 create policy own_tortoises_delete on public.tortoises for delete to authenticated using(user_id=auth.uid());
 grant select,insert,update,delete on public.tortoises to authenticated;
 
 alter table public.tortoise_growth_records enable row level security;
-create policy own_growth_select on public.tortoise_growth_records for select to authenticated using(user_id=auth.uid());
+create policy growth_select_own on public.tortoise_growth_records for select to authenticated using(user_id=auth.uid());
 create policy own_growth_insert on public.tortoise_growth_records for insert to authenticated with check(user_id=auth.uid());
 create policy own_growth_update on public.tortoise_growth_records for update to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
 create policy own_growth_delete on public.tortoise_growth_records for delete to authenticated using(user_id=auth.uid());
@@ -366,4 +366,3 @@ end;
 $dashboard$;
 revoke all on function public.get_tortoise_admin_dashboard() from public,anon;
 grant execute on function public.get_tortoise_admin_dashboard() to authenticated;
-
