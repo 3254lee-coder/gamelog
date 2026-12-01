@@ -147,7 +147,10 @@ create policy own_growth_update on public.tortoise_growth_records for update to 
 create policy own_growth_delete on public.tortoise_growth_records for delete to authenticated using(user_id=auth.uid());
 grant select,insert,update,delete on public.tortoise_growth_records to authenticated;
 
-create policy fixture_owner_select on storage.objects for select to authenticated using(owner_id=(select auth.uid())::text);
+create policy growth_photos_select_own on storage.objects for select to authenticated
+  using(bucket_id='tortoise-growth-photos' and (storage.foldername(name))[1]=(select auth.uid())::text);
+create policy tortoise_images_member_select on storage.objects for select to authenticated
+  using(bucket_id='tortoise-post-images' and owner_id=(select auth.uid())::text);
 create policy fixture_owner_update on storage.objects for update to authenticated
   using(owner_id=(select auth.uid())::text)
   with check(owner_id=(select auth.uid())::text and (storage.foldername(name))[1]=(select auth.uid())::text);
