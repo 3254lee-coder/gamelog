@@ -120,14 +120,17 @@ const dbPassword = decodeURIComponent(db.password);
 const databaseName = decodeURIComponent(db.pathname.slice(1));
 const pgEnv = { ...process.env, PGPASSWORD: dbPassword, PGSSLMODE: "disable" };
 const run = (command, commandArgs, env, label = command) => new Promise((resolve, reject) => {
-  const child = spawn(command, commandArgs, { env, stdio: ["ignore", "ignore", "pipe"] });
+  const child = spawn(command, commandArgs, { env, stdio: ["ignore", "pipe", "pipe"] });
   let stderr = "";
+  let stdout = "";
+  child.stdout.setEncoding("utf8");
+  child.stdout.on("data", (chunk) => { stdout += chunk; });
   child.stderr.setEncoding("utf8");
   child.stderr.on("data", (chunk) => { stderr += chunk; });
   child.once("error", reject);
   child.once("exit", (code) => {
     if (code === 0) return resolve();
-    const diagnostic = stderr.split(/\r?\n/)
+    const diagnostic = `${stderr}\n${stdout}`.split(/\r?\n/)
       .filter((line) => /(?:pg_restore: error:|(?:ERROR|FATAL):)/i.test(line))
       .map((line) => line
         .replace(/\b[0-9a-f]{8}-[0-9a-f-]{27}\b/gi, "[uuid]")
