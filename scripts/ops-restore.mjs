@@ -128,7 +128,7 @@ const run = (command, commandArgs, env, label = command) => new Promise((resolve
   child.stderr.setEncoding("utf8");
   child.stderr.on("data", (chunk) => { stderr += chunk; });
   child.once("error", reject);
-  child.once("exit", (code) => {
+  child.once("close", (code) => {
     if (code === 0) return resolve();
     const diagnostic = `${stderr}\n${stdout}`.split(/\r?\n/)
       .filter((line) => /(?:pg_restore: error:|(?:ERROR|FATAL):)/i.test(line))
@@ -145,7 +145,7 @@ const runCapture = (command, commandArgs, env) => new Promise((resolve, reject) 
   let output = "";
   child.stdout.setEncoding("utf8"); child.stdout.on("data", (chunk) => { output += chunk; });
   child.once("error", reject);
-  child.once("exit", (code) => code === 0 ? resolve(output.trim()) : reject(new Error(`${command} verification failed with exit ${code}`)));
+  child.once("close", (code) => code === 0 ? resolve(output.trim()) : reject(new Error(`${command} verification failed with exit ${code}`)));
 });
 const targetCountQuery = "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','p') and not exists (select from pg_depend d where d.classid='pg_class'::regclass and d.objid=c.oid and d.deptype='e')";
 const targetCountArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-XAt", "-c", targetCountQuery];
