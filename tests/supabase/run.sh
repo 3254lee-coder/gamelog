@@ -146,4 +146,3 @@ full_restore_workdir="$(mktemp -d)"
     LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir"
   supabase stop --no-backup >/dev/null
 )
-
