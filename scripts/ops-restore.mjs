@@ -131,7 +131,7 @@ const run = (command, commandArgs, env, label = command) => new Promise((resolve
   child.once("close", (code) => {
     if (code === 0) return resolve();
     const diagnostic = `${stderr}\n${stdout}`.split(/\r?\n/)
-      .filter((line) => /(?:pg_restore: error:|(?:ERROR|FATAL):)/i.test(line))
+      .filter((line) => /(?:pg_restore:.*(?:error|failed|could not|connection)|(?:ERROR|FATAL):|docker:.*(?:error|failed))/i.test(line))
       .map((line) => line
         .replace(/\b[0-9a-f]{8}-[0-9a-f-]{27}\b/gi, "[uuid]")
         .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
@@ -172,7 +172,7 @@ for (const user of users) {
   fail(created.data.user.id === user.id, "Auth Admin API did not retain the restored synthetic UUID");
   restoredPasswords.set(user.id, password);
 }
-const pgArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "--exit-on-error", "--no-owner", "--no-create", "--use-list", "/backup/public.list", "/backup/public.dump"];
+const pgArgs = ["--verbose", "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "--exit-on-error", "--no-owner", "--no-create", "--use-list", "/backup/public.list", "/backup/public.dump"];
 if (dockerClient) {
   const archiveDir = path.dirname(snapshotDir);
   const archiveName = path.basename(snapshotDir);
