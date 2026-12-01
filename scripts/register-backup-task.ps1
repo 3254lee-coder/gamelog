@@ -13,16 +13,18 @@ $taskPath = '\LIKE TURTLE\'
 $powershell = Join-Path $PSHOME 'powershell.exe'
 $runner = Join-Path $PSScriptRoot 'run-backup-task.ps1'
 $arguments = "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File `"$runner`" -ProjectRef $ProjectRef -BackupRoot `"$BackupRoot`""
-$action = New-ScheduledTaskAction -Execute $powershell -Argument $arguments -WorkingDirectory $PSScriptRoot
-$trigger = New-ScheduledTaskTrigger -Daily -At $DailyAt
-$principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 6) -RestartCount 2 -RestartInterval (New-TimeSpan -Minutes 10)
-
 if (-not $Apply) {
   [pscustomobject]@{ Task=$taskName; Schedule="Daily $($DailyAt.ToString('HH:mm'))"; BackupRoot=$BackupRoot; WillRegister=$false; InitialState='disabled'; CatchUpMissedRun=$true; DuplicateRuns='ignored'; Retries='2 scheduler restarts plus 3 exporter attempts' } | Format-List
   Write-Host 'Dry run only. Registration requires -Apply; enabling the task requires the separate -Enable switch.'
   exit 0
 }
+
+
+$action = New-ScheduledTaskAction -Execute $powershell -Argument $arguments -WorkingDirectory $PSScriptRoot
+$trigger = New-ScheduledTaskTrigger -Daily -At $DailyAt
+$principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 6) -RestartCount 2 -RestartInterval (New-TimeSpan -Minutes 10)
+
 
 $task = Register-ScheduledTask -TaskName $taskName -TaskPath $taskPath -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force -ErrorAction Stop
 if ($Enable) {
