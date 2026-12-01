@@ -141,13 +141,12 @@ const run = (command, commandArgs, env, label = command) => new Promise((resolve
       .filter((line) => /^pg_restore:/i.test(line))
       .map((line) => /creating schema/i.test(line) ? "schema" : /creating table data|processing data/i.test(line) ? "table-data" : /creating table/i.test(line) ? "table" : /creating (?:index|constraint)/i.test(line) ? "index-or-constraint" : /creating (?:function|trigger|policy)/i.test(line) ? "function-trigger-policy" : /connecting/i.test(line) ? "connect" : "other")
       .slice(-12);
-    const safeOutput = (stderr + "\\n" + stdout).split(/\\r?\\n/).filter(Boolean).slice(-3).map((line) => line
-      .replace(/\\b[0-9a-f]{8}-[0-9a-f-]{27}\\b/gi, "[uuid]")
-      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email]")
+    const safeOutput = (stderr + "\n" + stdout).split(/\r?\n/).filter(Boolean).slice(-3).map((line) => line
+      .replace(/\b[0-9a-f]{8}-[0-9a-f-]{27}\b/gi, "[uuid]")
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
       .replace(/(?:DETAIL|CONTEXT|STATEMENT):.*$/i, "[details omitted]")
-      .replace(/\\b[A-Z]:\\\\[^\\s]+|\\/(?:home|tmp|var)\\/[^\\s]+/g, "[path]")
-      .replace(/\\x27[^\\x27]{0,200}\\x27/g, "[value omitted]")
-      .replace(/\\x22[^\\x22]{0,200}\\x22/g, "[value omitted]"));
+      .replace(/\/(?:home|tmp|var)\/\S+/g, "[path]")
+      .replace(/\x27[^\x27]{0,200}\x27|\x22[^\x22]{0,200}\x22/g, "[value omitted]"));
     const detail = diagnostic.length ? diagnostic.join(" | ") : safeOutput.join(" | ") || `stdoutBytes=${Buffer.byteLength(stdout)} stderrBytes=${Buffer.byteLength(stderr)} stages=${stages.join(",") || "none"}`;
     reject(new Error(`${label} failed with exit ${code}: ${detail}`));
   });
