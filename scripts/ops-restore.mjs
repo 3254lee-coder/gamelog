@@ -160,18 +160,31 @@ const run = (command, commandArgs, env, label = command) => new Promise((resolve
     reject(new Error(`${label} failed with exit ${code}: ${detail}`));
   });
 });
-const runCapture = (command, commandArgs, env) => new Promise((resolve, reject) => {
-  const child = spawn(command, commandArgs, { env, stdio: ["ignore", "pipe", "ignore"] });
+const runCapture = (command, commandArgs, env, label = command) => new Promise((resolve, reject) => {
+  const child = spawn(command, commandArgs, { env, stdio: ["ignore", "pipe", "pipe"] });
   let output = "";
+  let stderr = "";
   child.stdout.setEncoding("utf8"); child.stdout.on("data", (chunk) => { output += chunk; });
+  child.stderr.setEncoding("utf8"); child.stderr.on("data", (chunk) => { stderr += chunk; });
   child.once("error", reject);
-  child.once("close", (code) => code === 0 ? resolve(output.trim()) : reject(new Error(`${command} verification failed with exit ${code}`)));
+  child.once("close", (code) => {
+    if (code === 0) return resolve(output.trim());
+    const safeError = stderr.split(/\r?\n/)
+      .filter((line) => /^(?:ERROR|FATAL|WARNING):/i.test(line.trim()))
+      .slice(-2)
+      .map((line) => line
+        .replace(/\b[0-9a-f]{8}-[0-9a-f-]{27}\b/gi, "[uuid]")
+        .replace(/(?:DETAIL|CONTEXT|STATEMENT):.*$/i, "[details omitted]")
+        .replace(/relation\s+(?:\x22[^\x22]+\x22|\x27[^\x27]+\x27)/gi, "relation [object]")
+        .replace(/\x22[^\x22]{1,100}\x22/g, "[identifier]"));
+    reject(new Error(`${label} verification failed with exit ${code}${safeError.length ? `: ${safeError.join(" | ")}` : ""}`));
+  });
 });
 const targetCountQuery = "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','p') and not exists (select from pg_depend d where d.classid='pg_class'::regclass and d.objid=c.oid and d.deptype='e')";
 const targetCountArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-XAt", "-c", targetCountQuery];
 const targetState = await runCapture(dockerClient ? "docker" : "psql", dockerClient
   ? ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", ...targetCountArgs]
-  : targetCountArgs, pgEnv);
+  : targetCountArgs, pgEnv, "restore target catalog verification");
 fail(targetState === "0", "restore target must be a blank public schema without application or other user tables");
 
 for (const user of users) {
@@ -274,7 +287,7 @@ if (dockerClient) {
 }
 const hookCounts = await runCapture(dockerClient ? "docker" : "psql", dockerClient
   ? ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-XAt", "-c", "select (select count(*) from pg_trigger where not tgisinternal and tgname in ('lt_finish_withdrawal','lt_deny_pending_auth_update','lt_check_photo_write','lt_deny_pending_photo_write'))::text || '|' || (select count(*) from pg_policies where schemaname='storage' and tablename='objects')::text || '|' || (select (has_table_privilege('anon','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','INSERT') and has_table_privilege('authenticated','public.tortoise_posts','UPDATE') and has_table_privilege('authenticated','public.tortoise_posts','DELETE'))::text"]
-  : ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-XAt", "-c", "select (select count(*) from pg_trigger where not tgisinternal and tgname in ('lt_finish_withdrawal','lt_deny_pending_auth_update','lt_check_photo_write','lt_deny_pending_photo_write'))::text || '|' || (select count(*) from pg_policies where schemaname='storage' and tablename='objects')::text || '|' || (select (has_table_privilege('anon','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','INSERT') and has_table_privilege('authenticated','public.tortoise_posts','UPDATE') and has_table_privilege('authenticated','public.tortoise_posts','DELETE'))::text"], pgEnv);
+  : ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-XAt", "-c", "select (select count(*) from pg_trigger where not tgisinternal and tgname in ('lt_finish_withdrawal','lt_deny_pending_auth_update','lt_check_photo_write','lt_deny_pending_photo_write'))::text || '|' || (select count(*) from pg_policies where schemaname='storage' and tablename='objects')::text || '|' || (select (has_table_privilege('anon','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','INSERT') and has_table_privilege('authenticated','public.tortoise_posts','UPDATE') and has_table_privilege('authenticated','public.tortoise_posts','DELETE'))::text"], pgEnv, "restored Auth/Storage and public grant verification");
 const [triggerCount, storagePolicyCount, publicPostGrants] = hookCounts.split("|");
 fail(Number(triggerCount) >= 4 && Number(storagePolicyCount) > 0 && publicPostGrants === "true", "restored managed Auth/Storage triggers, policies, or representative API grants are incomplete");
 await run(dockerClient ? "docker" : "psql", dockerClient
