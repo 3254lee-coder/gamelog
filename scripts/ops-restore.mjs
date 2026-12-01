@@ -16,6 +16,7 @@ const value = (name) => { const i = args.indexOf(name); return i < 0 ? undefined
 const fail = (condition, message) => assert.ok(condition, message);
 const snapshotArg = value("--snapshot");
 const ledgerArg = value("--withdrawal-ledger");
+const headArg = value("--withdrawal-head");
 const backupRootArg = value("--backup-root");
 const apiUrl = process.env.SUPABASE_URL;
 const databaseUrl = process.env.SUPABASE_DB_URL;
@@ -35,7 +36,11 @@ const snapshotDir = await realpath(snapshotArg);
 const directoryInfo = await lstat(snapshotArg);
 fail(directoryInfo.isDirectory() && !directoryInfo.isSymbolicLink(), "snapshot must be a real directory, not a symlink");
 const ledgerPath = await assertLedgerOutsideSnapshot(ledgerArg, snapshotDir);
+fail(headArg, "independent withdrawal head anchor is required");
+const headPath = await assertLedgerOutsideSnapshot(headArg, snapshotDir);
+fail(headPath !== ledgerPath, "withdrawal ledger and head anchor must be separate files");
 await assertLedgerOutsideRoot(ledgerPath, backupRootArg);
+await assertLedgerOutsideRoot(headPath, backupRootArg);
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const safeRelative = (relative) => {
   fail(typeof relative === "string" && relative.length > 0 && !relative.startsWith("/") && !relative.includes("\\"), "unsafe manifest path");
@@ -60,7 +65,7 @@ const assertNoSymlinkComponents = async (filePath) => {
 };
 const manifest = JSON.parse(await readFile(path.join(snapshotDir, "manifest.json"), "utf8"));
 fail(manifest.format === "like-turtle-backup-v1" && Array.isArray(manifest.files), "unsupported or malformed snapshot manifest");
-const ledger = await readTombstoneLedger(ledgerPath, parseLedgerKey(ledgerKeyText), manifest.projectRef);
+const ledger = await readTombstoneLedger(ledgerPath, parseLedgerKey(ledgerKeyText), manifest.projectRef, headPath);
 fail(manifest.files.length > 0 && new Set(manifest.files.map((file) => file.path)).size === manifest.files.length, "empty or duplicate snapshot file list");
 const verifiedFiles = new Map();
 for (const entry of manifest.files) {

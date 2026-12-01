@@ -12,24 +12,29 @@ const SCOPE = "abcdefghijklmnopqrst";
 test("external tombstone ledger is append-only, idempotent and identifies only with the HMAC key", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "lt-tombstone-"));
   const file = path.join(directory, "withdrawals.jsonl");
+  const head = `${file}.head.json`;
   const key = parseLedgerKey(Buffer.alloc(32, 9).toString("base64"));
   try {
-    assert.equal(await appendWithdrawalTombstone(file, A, key, SCOPE, "2026-12-01T00:00:00.000Z"), true);
-    assert.equal(await appendWithdrawalTombstone(file, A, key, SCOPE, "2026-12-01T00:00:01.000Z"), false);
-    assert.equal(await appendWithdrawalTombstone(file, B, key, SCOPE, "2026-12-01T00:00:02.000Z"), true);
+    assert.equal(await appendWithdrawalTombstone(file, A, key, SCOPE, head, "2026-12-01T00:00:00.000Z"), true);
+    assert.equal(await appendWithdrawalTombstone(file, A, key, SCOPE, head, "2026-12-01T00:00:01.000Z"), false);
+    assert.equal(await appendWithdrawalTombstone(file, B, key, SCOPE, head, "2026-12-01T00:00:02.000Z"), true);
     const raw = await readFile(file, "utf8");
     assert.ok(!raw.includes(A) && !raw.includes(B), "ledger must not store raw member identifiers");
-    const ledger = await readTombstoneLedger(file, key, SCOPE);
+    const ledger = await readTombstoneLedger(file, key, SCOPE, head);
     assert.equal(ledger.entries.length, 3);
     assert.equal(ledger.entries[0].kind, "genesis");
     assert.equal(ledger.contains(A), true);
     assert.equal(ledger.contains(B), true);
     assert.equal(ledger.contains("33333333-3333-4333-8333-333333333333"), false);
-    await assert.rejects(readTombstoneLedger(file, Buffer.alloc(32, 8), SCOPE), /signature verification failed/);
-    await assert.rejects(readTombstoneLedger(file, key, "zyxwvutsrqponmlkjihg"), /different Supabase project/);
+    await assert.rejects(readTombstoneLedger(file, Buffer.alloc(32, 8), SCOPE, head), /signature verification failed/);
+    await assert.rejects(readTombstoneLedger(file, key, "zyxwvutsrqponmlkjihg", head), /different Supabase project/);
+
+    await writeFile(file, raw.split("\n").slice(0, 2).join("\n") + "\n");
+    await assert.rejects(readTombstoneLedger(file, key, SCOPE, head), /rollback or incomplete append detected/);
+    await writeFile(file, raw);
 
     await writeFile(file, raw.replace(/\n$/, "") + "\n{}");
-    await assert.rejects(readTombstoneLedger(file, key, SCOPE));
+    await assert.rejects(readTombstoneLedger(file, key, SCOPE, head));
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

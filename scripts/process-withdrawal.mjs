@@ -5,11 +5,12 @@ import { createClient } from "@supabase/supabase-js";
 
 async function main() {
   const [member, project, confirm, ...extra] = process.argv.slice(2);
-  const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key, WITHDRAWAL_TOMBSTONE_PATH: ledgerPath, WITHDRAWAL_TOMBSTONE_KEY: ledgerKey, BACKUP_ROOT: backupRoot } = process.env;
+  const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key, WITHDRAWAL_TOMBSTONE_PATH: ledgerPath, WITHDRAWAL_TOMBSTONE_HEAD_PATH: headPath, WITHDRAWAL_TOMBSTONE_KEY: ledgerKey, BACKUP_ROOT: backupRoot } = process.env;
   if (
     !url ||
     !key ||
     !ledgerPath ||
+    !headPath ||
     !ledgerKey ||
     !backupRoot ||
     !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(member ?? "") ||
@@ -26,9 +27,10 @@ async function main() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   await assertLedgerOutsideRoot(ledgerPath, backupRoot);
+  await assertLedgerOutsideRoot(headPath, backupRoot);
   const tombstoneKey = parseLedgerKey(ledgerKey);
   await processVerifiedWithdrawal(db, member, Infinity, async () => {
-    await appendWithdrawalTombstone(ledgerPath, member, tombstoneKey, project);
+    await appendWithdrawalTombstone(ledgerPath, member, tombstoneKey, project, headPath);
   });
   console.log("탈퇴 처리가 완료되었습니다.");
 }

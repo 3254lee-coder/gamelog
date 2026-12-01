@@ -30,6 +30,7 @@ set +a
 export TEST_ADMIN_ID="$(node -e 'process.stdout.write(require("node:crypto").randomUUID())')"
 export WITHDRAWAL_TOMBSTONE_KEY="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64"))')"
 export WITHDRAWAL_TOMBSTONE_PATH="$workdir/withdrawal-tombstones.jsonl"
+export WITHDRAWAL_TOMBSTONE_HEAD_PATH="$workdir/withdrawal-tombstones.head.json"
 export WITHDRAWAL_TOMBSTONE_SCOPE="abcdefghijklmnopqrst"
 export WITHDRAWAL_REPLAY_FIXTURE="$workdir/withdrawal-replay-fixture.json"
 
@@ -61,7 +62,7 @@ sleep 2
 # Compile the same browser configuration used by the application, with this stack's public key.
 (cd "$root" && NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" NEXT_PUBLIC_MEMBER_SAFETY=true NEXT_PUBLIC_TURTLE_ADMIN_UID="$TEST_ADMIN_ID" pnpm build && pnpm exec tsc --noEmit)
 mkdir -p "$workdir/ops-backup"
-(cd "$root" && export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_TURTLE_ADMIN_UID="$TEST_ADMIN_ID" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" WITHDRAWAL_TOMBSTONE_PATH="$WITHDRAWAL_TOMBSTONE_PATH" WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" WITHDRAWAL_TOMBSTONE_SCOPE="$WITHDRAWAL_TOMBSTONE_SCOPE" BACKUP_ROOT="$workdir/ops-backup" WITHDRAWAL_PROCESSING_ENABLED=true && exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3218) >"$workdir/web.log" 2>&1 &
+(cd "$root" && export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_TURTLE_ADMIN_UID="$TEST_ADMIN_ID" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" WITHDRAWAL_TOMBSTONE_PATH="$WITHDRAWAL_TOMBSTONE_PATH" WITHDRAWAL_TOMBSTONE_HEAD_PATH="$WITHDRAWAL_TOMBSTONE_HEAD_PATH" WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" WITHDRAWAL_TOMBSTONE_SCOPE="$WITHDRAWAL_TOMBSTONE_SCOPE" BACKUP_ROOT="$workdir/ops-backup" WITHDRAWAL_PROCESSING_ENABLED=true && exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3218) >"$workdir/web.log" 2>&1 &
 web_pid=$!
 for attempt in {1..40}; do
   if curl -fsS http://127.0.0.1:3218/login -o /dev/null; then break; fi
@@ -142,7 +143,7 @@ full_restore_workdir="$(mktemp -d)"
   cp -a "$backup_dir" "$workdir/corrupt-snapshot"
   printf 'corrupt' >> "$workdir/corrupt-snapshot/auth-users.json"
   if SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
-    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$workdir/corrupt-snapshot" --withdrawal-ledger "$WITHDRAWAL_TOMBSTONE_PATH" --backup-root "$workdir/ops-backup" >"$workdir/corrupt-restore.log" 2>&1; then
+    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$workdir/corrupt-snapshot" --withdrawal-ledger "$WITHDRAWAL_TOMBSTONE_PATH" --withdrawal-head "$WITHDRAWAL_TOMBSTONE_HEAD_PATH" --backup-root "$workdir/ops-backup" >"$workdir/corrupt-restore.log" 2>&1; then
     echo "corrupt backup was accepted" >&2
     exit 1
   fi
@@ -151,6 +152,6 @@ full_restore_workdir="$(mktemp -d)"
   [[ "$untouched_users" == "0" ]]
   echo "PASS: damaged full snapshot was rejected before the isolated target changed"
   SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
-    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir" --withdrawal-ledger "$WITHDRAWAL_TOMBSTONE_PATH" --backup-root "$workdir/ops-backup"
+    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir" --withdrawal-ledger "$WITHDRAWAL_TOMBSTONE_PATH" --withdrawal-head "$WITHDRAWAL_TOMBSTONE_HEAD_PATH" --backup-root "$workdir/ops-backup"
   supabase stop --no-backup >/dev/null
 )

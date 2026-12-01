@@ -18,19 +18,21 @@ export async function POST(request: Request) {
   const { data, error } = await db.auth.getUser(token);
   if (error || !data.user) return new Response(null, { status: 401 });
   const ledgerPath = process.env.WITHDRAWAL_TOMBSTONE_PATH;
+  const headPath = process.env.WITHDRAWAL_TOMBSTONE_HEAD_PATH;
   const ledgerKeyText = process.env.WITHDRAWAL_TOMBSTONE_KEY;
   const ledgerScope = process.env.WITHDRAWAL_TOMBSTONE_SCOPE;
   const backupRoot = process.env.BACKUP_ROOT;
   // Serverless instance filesystems are ephemeral and cannot be the independent
   // durable ledger required before an irreversible account deletion.
-  if (process.env.VERCEL === "1" || !ledgerPath || !ledgerKeyText || !ledgerScope || !backupRoot) {
+  if (process.env.VERCEL === "1" || !ledgerPath || !headPath || !ledgerKeyText || !ledgerScope || !backupRoot) {
     return Response.json({ status: "pending-review" }, { status: 503 });
   }
   try {
     const ledgerKey = parseLedgerKey(ledgerKeyText);
     await assertLedgerOutsideRoot(ledgerPath, backupRoot);
+    await assertLedgerOutsideRoot(headPath, backupRoot);
     const done = await processVerifiedWithdrawal(db, data.user.id, 3, async () => {
-      await appendWithdrawalTombstone(ledgerPath, data.user.id, ledgerKey, ledgerScope);
+      await appendWithdrawalTombstone(ledgerPath, data.user.id, ledgerKey, ledgerScope, headPath);
     });
     return Response.json(
       { status: done ? "complete" : "queued" },
