@@ -28,6 +28,10 @@ set +a
 [[ "$API_URL" == http://127.0.0.1:54321 || "$API_URL" == http://localhost:54321 ]]
 [[ "$DB_URL" == *@127.0.0.1:54322/postgres || "$DB_URL" == *@localhost:54322/postgres ]]
 export TEST_ADMIN_ID="$(node -e 'process.stdout.write(require("node:crypto").randomUUID())')"
+export WITHDRAWAL_TOMBSTONE_KEY="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64"))')"
+export WITHDRAWAL_TOMBSTONE_PATH="$workdir/withdrawal-tombstones.jsonl"
+export WITHDRAWAL_TOMBSTONE_SCOPE="abcdefghijklmnopqrst"
+export WITHDRAWAL_REPLAY_FIXTURE="$workdir/withdrawal-replay-fixture.json"
 
 psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$root/tests/supabase/fixture.sql"
 apply_test_migrations() {
@@ -56,7 +60,8 @@ psql --dbname="$DB_URL" -X -c "notify pgrst, 'reload schema'"
 sleep 2
 # Compile the same browser configuration used by the application, with this stack's public key.
 (cd "$root" && NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" NEXT_PUBLIC_MEMBER_SAFETY=true NEXT_PUBLIC_TURTLE_ADMIN_UID="$TEST_ADMIN_ID" pnpm build && pnpm exec tsc --noEmit)
-(cd "$root" && export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_TURTLE_ADMIN_UID="$TEST_ADMIN_ID" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" WITHDRAWAL_PROCESSING_ENABLED=true && exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3218) >"$workdir/web.log" 2>&1 &
+mkdir -p "$workdir/ops-backup"
+(cd "$root" && export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_TURTLE_ADMIN_UID="$TEST_ADMIN_ID" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" WITHDRAWAL_TOMBSTONE_PATH="$WITHDRAWAL_TOMBSTONE_PATH" WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" WITHDRAWAL_TOMBSTONE_SCOPE="$WITHDRAWAL_TOMBSTONE_SCOPE" BACKUP_ROOT="$workdir/ops-backup" WITHDRAWAL_PROCESSING_ENABLED=true && exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3218) >"$workdir/web.log" 2>&1 &
 web_pid=$!
 for attempt in {1..40}; do
   if curl -fsS http://127.0.0.1:3218/login -o /dev/null; then break; fi
@@ -71,6 +76,7 @@ if ! node "$root/tests/supabase/live.mjs"; then
 fi
 node "$root/tests/supabase/account-browser.mjs"
 node --test "$root/tests/withdrawal-runner.test.mjs"
+node --test "$root/tests/withdrawal-tombstones.test.mjs"
 node --test "$root/tests/ops-backup-retention.test.mjs"
 
 # Free-tier recovery rehearsal: only synthetic data in ephemeral local projects.
@@ -82,12 +88,14 @@ supabase db dump --data-only --schema recovery_probe --file "$workdir/recovery-b
 API_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
   BACKUP_DIR="$workdir/recovery-backup" node "$root/tests/supabase/backup-restore.mjs" export
 mkdir -p "$workdir/ops-backup"
+API_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" WITHDRAWAL_TOMBSTONE_SCOPE="$WITHDRAWAL_TOMBSTONE_SCOPE" node "$root/tests/supabase/prepare-tombstone-snapshot.mjs" prepare
 API_URL="$API_URL" SUPABASE_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
   SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
   BACKUP_ROOT="$workdir/ops-backup" LT_BACKUP_DOCKER_CLIENT=true \
   node "$root/scripts/ops-backup.mjs" --execute --allow-loopback-test --project-ref abcdefghijklmnopqrst
 backup_dir="$(find "$workdir/ops-backup" -mindepth 1 -maxdepth 1 -type d -name 'lt-backup-*' -print -quit)"
 [[ -n "$backup_dir" && -f "$backup_dir/manifest.json" && -f "$backup_dir/public.dump" && -f "$backup_dir/public.list" && -f "$backup_dir/managed-hooks.dump" && -f "$backup_dir/managed-hooks.list" && -f "$backup_dir/auth-users.json" && -f "$backup_dir/storage-manifest.json" ]]
+API_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" WITHDRAWAL_TOMBSTONE_SCOPE="$WITHDRAWAL_TOMBSTONE_SCOPE" node "$root/tests/supabase/prepare-tombstone-snapshot.mjs" record
 docker run --rm --volume "$backup_dir:/backup" postgres:17 pg_restore --list /backup/public.dump >/dev/null
 docker run --rm --volume "$backup_dir:/backup" postgres:17 pg_restore --list /backup/managed-hooks.dump >/dev/null
 node -e 'const fs=require("node:fs"),crypto=require("node:crypto"),assert=require("node:assert/strict"),p=process.argv[1],m=JSON.parse(fs.readFileSync(p+"/manifest.json","utf8")),s=JSON.parse(fs.readFileSync(p+"/storage-manifest.json","utf8"));assert.equal(m.format,"like-turtle-backup-v1");assert.ok(Date.parse(m.startedAt)<=Date.parse(m.finishedAt));assert.ok(m.inventory.authUsers>=0);assert.ok(m.files.some(f=>f.path==="public.dump"&&f.bytes>0));assert.ok(m.files.some(f=>f.path==="public.list"&&f.bytes>0));assert.ok(m.files.some(f=>f.path==="managed-hooks.dump"));assert.ok(m.files.some(f=>f.path==="managed-hooks.list"));assert.ok(m.files.some(f=>f.path==="auth-users.json"));assert.ok(m.files.some(f=>f.path==="storage-manifest.json"));for(const o of s.objects){const b=fs.readFileSync(p+"/storage/"+o.bucket+"/"+o.path);assert.equal(b.length,o.bytes);assert.equal(crypto.createHash("sha256").update(b).digest("hex"),o.sha256)}' "$backup_dir"
@@ -134,7 +142,7 @@ full_restore_workdir="$(mktemp -d)"
   cp -a "$backup_dir" "$workdir/corrupt-snapshot"
   printf 'corrupt' >> "$workdir/corrupt-snapshot/auth-users.json"
   if SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
-    LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$workdir/corrupt-snapshot" >"$workdir/corrupt-restore.log" 2>&1; then
+    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$workdir/corrupt-snapshot" --withdrawal-ledger "$WITHDRAWAL_TOMBSTONE_PATH" --backup-root "$workdir/ops-backup" >"$workdir/corrupt-restore.log" 2>&1; then
     echo "corrupt backup was accepted" >&2
     exit 1
   fi
@@ -143,6 +151,6 @@ full_restore_workdir="$(mktemp -d)"
   [[ "$untouched_users" == "0" ]]
   echo "PASS: damaged full snapshot was rejected before the isolated target changed"
   SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
-    LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir"
+    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir" --withdrawal-ledger "$WITHDRAWAL_TOMBSTONE_PATH" --backup-root "$workdir/ops-backup"
   supabase stop --no-backup >/dev/null
 )

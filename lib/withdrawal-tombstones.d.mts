@@ -1,0 +1,13 @@
+export type VerifiedWithdrawalLedger = {
+  entries: Array<{ format: string; sequence: number; subject: string; recordedAt: string; previous: string | null; signature: string }>;
+  contains(memberId: string): boolean;
+};
+
+export function parseLedgerKey(encoded: string | undefined): Buffer;
+export function verifyTombstoneLedger(text: string, key: Buffer, scope: string): VerifiedWithdrawalLedger;
+export function readTombstoneLedger(filename: string, key: Buffer, scope: string): Promise<VerifiedWithdrawalLedger>;
+export function appendWithdrawalTombstone(filename: string, memberId: string, key: Buffer, scope: string, recordedAt?: string): Promise<boolean>;
+export function initializeTombstoneLedger(filename: string, key: Buffer, scope: string, recordedAt?: string): Promise<VerifiedWithdrawalLedger>;
+export function assertLedgerOutsideSnapshot(ledgerPath: string, snapshotPath: string): Promise<string>;
+export function assertNotBackupChild(ledgerPath: string, backupRoot: string): void;
+export function assertLedgerOutsideRoot(ledgerPath: string, backupRoot: string): Promise<void>;

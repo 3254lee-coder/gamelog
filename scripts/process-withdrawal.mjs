@@ -1,13 +1,17 @@
 // Operator-only. Supply credentials in the process environment, never in the client.
 import { processVerifiedWithdrawal } from "../lib/withdrawal-runner.mjs";
+import { appendWithdrawalTombstone, assertLedgerOutsideRoot, parseLedgerKey } from "../lib/withdrawal-tombstones.mjs";
 import { createClient } from "@supabase/supabase-js";
 
 async function main() {
   const [member, project, confirm, ...extra] = process.argv.slice(2);
-  const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key } = process.env;
+  const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key, WITHDRAWAL_TOMBSTONE_PATH: ledgerPath, WITHDRAWAL_TOMBSTONE_KEY: ledgerKey, BACKUP_ROOT: backupRoot } = process.env;
   if (
     !url ||
     !key ||
+    !ledgerPath ||
+    !ledgerKey ||
+    !backupRoot ||
     !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(member ?? "") ||
     !project ||
     new URL(url).origin !== `https://${project}.supabase.co` ||
@@ -21,7 +25,11 @@ async function main() {
   const db = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  await processVerifiedWithdrawal(db, member);
+  await assertLedgerOutsideRoot(ledgerPath, backupRoot);
+  const tombstoneKey = parseLedgerKey(ledgerKey);
+  await processVerifiedWithdrawal(db, member, Infinity, async () => {
+    await appendWithdrawalTombstone(ledgerPath, member, tombstoneKey, project);
+  });
   console.log("탈퇴 처리가 완료되었습니다.");
 }
 main().catch((error) => {

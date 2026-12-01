@@ -23,3 +23,27 @@ test("Storage failure leaves Auth intact; retry completes only after the invento
   assert.equal(await processVerifiedWithdrawal(db,member),true);
   assert.equal(deleted,true);
 });
+
+test("durable withdrawal marker is written after privacy preparation and before photo deletion", async () => {
+  const events = [];
+  const db = {
+    rpc: async (name) => { events.push(name); return { data: [], error: null }; },
+    storage: { from: () => ({ remove: async () => ({ error: null }) }) },
+    auth: { admin: { deleteUser: async () => { events.push("auth-delete"); return { error: null }; } } },
+  };
+  await processVerifiedWithdrawal(db, "member", Infinity, async () => { events.push("ledger"); });
+  assert.deepEqual(events, ["lt_prepare_withdrawal", "ledger", "lt_withdrawal_photos", "auth-delete"]);
+});
+
+test("failure to persist the independent marker prevents Storage and Auth deletion", async () => {
+  let photoListCalled = false;
+  let authDeleteCalled = false;
+  const db = {
+    rpc: async (name) => { if (name === "lt_withdrawal_photos") photoListCalled = true; return { data: [], error: null }; },
+    storage: { from: () => ({ remove: async () => ({ error: null }) }) },
+    auth: { admin: { deleteUser: async () => { authDeleteCalled = true; return { error: null }; } } },
+  };
+  await assert.rejects(processVerifiedWithdrawal(db, "member", Infinity, async () => { throw new Error("ledger unavailable"); }), /ledger unavailable/);
+  assert.equal(photoListCalled, false);
+  assert.equal(authDeleteCalled, false);
+});

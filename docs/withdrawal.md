@@ -15,8 +15,16 @@
 3. storage.objects에 SQL DELETE하지 않는다. 제공된 운영 protect_delete 함수는 storage.allow_delete_query가 true가 아닐 때 SQLSTATE 42501로 차단한다. GUC를 설정하는 RPC/SQL 경로는 금지하고 파일은 Storage API로 지운다.
 4. 사용자 UUID, 버킷, 경로 소유권이 다르면 중지하고 수동 확인한다.
 5. 검증된 요청은 별도 승인 후 제한된 서버에서만 처리한다. 서버에 SUPABASE_URL과 SUPABASE_SERVICE_ROLE_KEY가 필요하며, 키는 서버 환경변수로만 둔다.
-   node scripts/process-withdrawal.mjs <신청자-UUID> <프로젝트-ref> --process-verified-request
+   `BACKUP_ROOT`, `WITHDRAWAL_TOMBSTONE_PATH`, `WITHDRAWAL_TOMBSTONE_KEY`를 서버 환경변수로 지정하고 `node scripts/process-withdrawal.mjs <신청자-UUID> <프로젝트-ref> --process-verified-request`를 실행한다.
 6. 계정 삭제 상태, Storage API 결과, 남은 요청 여부만 기록하고 토큰·비밀키·개인 데이터는 로그에서 제외한다.
+
+### 독립 탈퇴 기록
+
+개발 브랜치의 운영자 처리기는 개인정보 원문 대신 회원 UUID의 HMAC 지문, Supabase 프로젝트 범위, 순번, 시각 및 앞 레코드 서명을 별도 JSONL 파일에 기록한다. 최초 사용 전 `scripts/initialize-withdrawal-ledger.mjs`로 서명된 genesis를 만든다. HMAC 키는 별도 비밀 저장소에서 프로세스 환경변수 `WITHDRAWAL_TOMBSTONE_KEY`로만 제공하고, `WITHDRAWAL_TOMBSTONE_SCOPE`에는 해당 프로젝트 ref를 둔다. `WITHDRAWAL_TOMBSTONE_PATH`는 백업 snapshot 및 30일 파기 대상 경로 밖의 접근 제한된 암호화 저장소를 가리켜야 한다. 원장 기록과 fsync가 끝나지 않으면 Storage/Auth 정리를 진행하지 않는다. 실패 시 요청 잠금은 남아 있어 재시도할 수 있다.
+
+복구 실행기는 독립 원장과 키를 검증하지 못하면 중단한다. snapshot보다 나중에 탈퇴한 사용자가 snapshot Auth manifest에 있으면, 복원된 로컬 격리 프로젝트에서 탈퇴 요청을 다시 만들고 기존 `lt_prepare_withdrawal` → Storage API 제거 → Auth Admin 삭제 흐름으로 재처리한다. 다른 회원 답글·사진과 placeholder 연결을 검증하기 전에는 복원 환경을 공개하지 않는다. 원장은 snapshot/retention root 밖에 있어야 한다.
+
+이 파일은 아직 실제 운영 원장으로 승인되거나 등록되지 않았다. HMAC은 수정 및 키 없는 위조를 탐지하지만, 유효한 과거 원장 전체로 되돌리는 공격까지 단독으로 감지하지는 못한다. 기대 head를 별도 보안 경계에 고정하고 오프사이트 복제·ACL·BitLocker를 검증하기 전에는 운영 활성화 금지다. Vercel 서버리스 파일시스템은 영속 원장으로 사용할 수 없으므로 API route의 실제 처리기는 Vercel 환경에서 fail-closed(503)한다. 별도 승인과 영속 저장 설계가 완료되기 전까지 `WITHDRAWAL_PROCESSING_ENABLED=false`를 유지한다.
 
 ## 실패/장애 대응
 
@@ -37,5 +45,7 @@ Supabase Free는 자동 일일 백업을 제공하지 않는다. 아래는 현�
 4. DB dump, Auth manifest, Storage manifest와 파일을 같은 날짜·시각으로 묶어 BitLocker 암호화 볼륨에 저장한다. 하루 실행과 30일 이후 파기를 목표로 하며 실행자, 결과, 파일 해시, 삭제 기록을 남긴다.
 5. Task Scheduler는 로컬 예약을 무료로 할 수 있다. 다만 기기 손실 대비 무료 오프사이트 저장공간의 개인정보·용량·보안 적합성은 확인되지 않아, 승인 전 외부 클라우드로 회원 자료를 보내지 않는다.
 6. 복구는 운영 프로젝트가 아닌 격리 프로젝트에서 한다. 지원 Auth Admin API가 원래 UUID를 수락하는지 격리 환경에서 확인한다. 수락되면 FK와 Storage 경로는 원본 UUID로 유지하고, 거절되면 승인된 crosswalk로 재매핑한다. post/comment/parent, turtle/growth, reviews, 사진 바이트, 공개/비공개 접근과 비밀번호 재설정을 확인한다.
+
+7. 탈퇴 기록 원장을 백업 폴더와 별도로 보호하고, snapshot 복원 명령에는 `--withdrawal-ledger` 및 `--backup-root`를 명시한다. `WITHDRAWAL_TOMBSTONE_KEY`가 없거나 서명·순번 검증에 실패하면 restore는 fail-closed한다. 원장 전체 rollback 검출을 위한 별도 head anchor 및 안전한 오프사이트 보관이 확정되기 전에는 실제 복구 승인에 사용하지 않는다.
 
 개발 CI는 합성 A/B Auth ID, posts, parent/reply comments, turtle/growth, GAMELOG review와 Storage bytes를 격리 Supabase 두 개 사이에서 복원하고 요청한 원래 Auth UUID가 재생성되는지와 FK·경로를 확인한다. 이는 운영 백업이나 실데이터 복원 성공이 아니다. password hash와 기존 세션은 이번 테스트 범위가 아니며 복구 후 비밀번호 재설정이 필요하다.

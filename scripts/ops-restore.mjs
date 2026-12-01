@@ -6,6 +6,8 @@ import { spawn } from "node:child_process";
 import { access, lstat, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
+import { processVerifiedWithdrawal } from "../lib/withdrawal-runner.mjs";
+import { assertLedgerOutsideRoot, assertLedgerOutsideSnapshot, parseLedgerKey, readTombstoneLedger } from "../lib/withdrawal-tombstones.mjs";
 
 const args = process.argv.slice(2);
 const startedMs = Date.now();
@@ -13,21 +15,27 @@ const flag = (name) => args.includes(name);
 const value = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1]; };
 const fail = (condition, message) => assert.ok(condition, message);
 const snapshotArg = value("--snapshot");
+const ledgerArg = value("--withdrawal-ledger");
+const backupRootArg = value("--backup-root");
 const apiUrl = process.env.SUPABASE_URL;
 const databaseUrl = process.env.SUPABASE_DB_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const anonKey = process.env.SUPABASE_ANON_KEY;
+const ledgerKeyText = process.env.WITHDRAWAL_TOMBSTONE_KEY;
 const loopback = new Set(["127.0.0.1", "localhost"]);
+const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const dockerClient = process.env.LT_RESTORE_DOCKER_CLIENT === "true";
 
 fail(flag("--execute") && flag("--allow-loopback-test"), "restore requires --execute --allow-loopback-test");
-fail(snapshotArg && apiUrl && databaseUrl && serviceKey && anonKey, "snapshot and local Supabase credentials are required");
+fail(snapshotArg && ledgerArg && backupRootArg && apiUrl && databaseUrl && serviceKey && anonKey && ledgerKeyText, "snapshot, independent withdrawal ledger, backup root and local Supabase credentials are required");
 const api = new URL(apiUrl);
 const db = new URL(databaseUrl);
 fail(loopback.has(api.hostname) && loopback.has(db.hostname), "restore is restricted to a loopback Supabase project");
 const snapshotDir = await realpath(snapshotArg);
 const directoryInfo = await lstat(snapshotArg);
 fail(directoryInfo.isDirectory() && !directoryInfo.isSymbolicLink(), "snapshot must be a real directory, not a symlink");
+const ledgerPath = await assertLedgerOutsideSnapshot(ledgerArg, snapshotDir);
+await assertLedgerOutsideRoot(ledgerPath, backupRootArg);
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const safeRelative = (relative) => {
   fail(typeof relative === "string" && relative.length > 0 && !relative.startsWith("/") && !relative.includes("\\"), "unsafe manifest path");
@@ -52,6 +60,7 @@ const assertNoSymlinkComponents = async (filePath) => {
 };
 const manifest = JSON.parse(await readFile(path.join(snapshotDir, "manifest.json"), "utf8"));
 fail(manifest.format === "like-turtle-backup-v1" && Array.isArray(manifest.files), "unsupported or malformed snapshot manifest");
+const ledger = await readTombstoneLedger(ledgerPath, parseLedgerKey(ledgerKeyText), manifest.projectRef);
 fail(manifest.files.length > 0 && new Set(manifest.files.map((file) => file.path)).size === manifest.files.length, "empty or duplicate snapshot file list");
 const verifiedFiles = new Map();
 for (const entry of manifest.files) {
@@ -90,6 +99,8 @@ for (const user of users) {
   fail(typeof user.id === "string" && /^[0-9a-f-]{36}$/i.test(user.id) && !ids.has(user.id), "invalid or duplicate Auth UUID in snapshot");
   ids.add(user.id);
 }
+const withdrawnUsers = users.filter((user) => ledger.contains(user.id));
+const activeSnapshotUsers = users.filter((user) => !ledger.contains(user.id));
 const bucketMap = new Map();
 for (const bucket of storage.buckets) {
   fail(typeof bucket.name === "string" && /^[a-z0-9][a-z0-9._-]{0,62}$/.test(bucket.name) && !bucketMap.has(bucket.name), "invalid or duplicate Storage bucket");
@@ -272,6 +283,8 @@ for (const record of growth.data) {
   if (record.photo_path) fail(exists("tortoise-growth-photos", record.photo_path), "growth photo path is absent from Storage");
 }
 for (const [key, object] of objectMap) {
+  const owner = object.path.split("/")[0];
+  if (uuidPattern.test(owner) && ledger.contains(owner)) continue;
   const downloaded = await admin.storage.from(object.bucket).download(object.path);
   assert.ifError(downloaded.error);
   fail(digest(Buffer.from(await downloaded.data.arrayBuffer())) === object.sha256, `restored Storage bytes differ: ${key}`);
@@ -293,6 +306,80 @@ fail(Number(triggerCount) >= 4 && Number(storagePolicyCount) > 0 && publicPostGr
 await run(dockerClient ? "docker" : "psql", dockerClient
   ? ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-X", "-c", "NOTIFY pgrst, 'reload schema'"]
   : ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-X", "-c", "NOTIFY pgrst, 'reload schema'"], pgEnv);
+
+// Do not expose a recovered project until withdrawals newer than the snapshot
+// have been re-applied through the same Storage/Auth APIs as normal processing.
+if (withdrawnUsers.length) {
+  const withdrawnIds = new Set(withdrawnUsers.map((user) => user.id));
+  const preservedReplies = [];
+  const retainedPosts = [];
+  const preservedObjects = [...objectMap.values()].filter((object) => {
+    const owner = object.path.split("/")[0];
+    return !uuidPattern.test(owner) || !withdrawnIds.has(owner);
+  });
+  for (const member of withdrawnUsers) {
+    const authoredComments = await admin.from("tortoise_comments").select("id,post_id,author_id").eq("author_id", member.id);
+    assert.ifError(authoredComments.error);
+    const authoredIds = (authoredComments.data ?? []).map((row) => row.id);
+    for (let offset = 0; offset < authoredIds.length; offset += 100) {
+      const children = await admin.from("tortoise_comments").select("id,post_id,parent_id,author_id")
+        .in("parent_id", authoredIds.slice(offset, offset + 100)).neq("author_id", member.id);
+      assert.ifError(children.error);
+      preservedReplies.push(...(children.data ?? []));
+    }
+    const authoredPosts = await admin.from("tortoise_posts").select("id,author_id").eq("author_id", member.id);
+    assert.ifError(authoredPosts.error);
+    for (const post of authoredPosts.data ?? []) {
+      const comments = await admin.from("tortoise_comments").select("id", { count: "exact", head: true }).eq("post_id", post.id).neq("author_id", member.id);
+      assert.ifError(comments.error);
+      if (comments.count) retainedPosts.push(post.id);
+    }
+  }
+  const requests = await admin.from("lt_withdrawals").select("owner_id").in("owner_id", [...withdrawnIds]);
+  assert.ifError(requests.error);
+  const requested = new Set((requests.data ?? []).map((row) => row.owner_id));
+  const missingRequests = [...withdrawnIds].filter((id) => !requested.has(id));
+  if (missingRequests.length) {
+    const inserted = await admin.from("lt_withdrawals").insert(missingRequests.map((owner_id) => ({ owner_id })));
+    assert.ifError(inserted.error);
+  }
+  for (const member of withdrawnUsers) await processVerifiedWithdrawal(admin, member.id);
+
+  const authAfterReplay = await admin.auth.admin.listUsers({ page: 1, perPage: 500 });
+  assert.ifError(authAfterReplay.error);
+  fail(withdrawnUsers.every((user) => !authAfterReplay.data.users.some((row) => row.id === user.id)), "withdrawn account was recreated from an older snapshot");
+  for (const reply of preservedReplies) {
+    const result = await admin.from("tortoise_comments").select("post_id,parent_id,author_id").eq("id", reply.id).maybeSingle();
+    assert.ifError(result.error);
+    fail(result.data?.post_id === reply.post_id && result.data?.parent_id === reply.parent_id && result.data?.author_id === reply.author_id,
+      "another member's reply was not preserved after withdrawal replay");
+  }
+  for (const postId of retainedPosts) {
+    const result = await admin.from("tortoise_posts").select("author_id,title,content,image_paths").eq("id", postId).maybeSingle();
+    assert.ifError(result.error);
+    fail(result.data?.author_id === null && result.data.title === "탈퇴한 회원의 글"
+      && result.data.content === "작성자가 탈퇴하여 내용이 삭제되었습니다." && result.data.image_paths.length === 0,
+    "withdrawn post was not reduced to its reply-preserving placeholder");
+  }
+  for (const object of objectMap.values()) {
+    const owner = object.path.split("/")[0];
+    if (!uuidPattern.test(owner) || !withdrawnIds.has(owner)) continue;
+    const result = await admin.storage.from(object.bucket).download(object.path);
+    fail(Boolean(result.error), "withdrawn member photo remained after replay");
+  }
+  for (const object of preservedObjects) {
+    const result = await admin.storage.from(object.bucket).download(object.path);
+    assert.ifError(result.error);
+    fail(digest(Buffer.from(await result.data.arrayBuffer())) === object.sha256, "another member's photo changed during withdrawal replay");
+  }
+  const privateData = await Promise.all([
+    admin.from("tortoise_growth_records").select("id", { count: "exact", head: true }).in("user_id", [...withdrawnIds]),
+    admin.from("tortoises").select("id", { count: "exact", head: true }).in("user_id", [...withdrawnIds]),
+    admin.from("tortoise_post_likes").select("post_id", { count: "exact", head: true }).in("user_id", [...withdrawnIds]),
+    admin.from("reviews").select("id", { count: "exact", head: true }).in("user_id", [...withdrawnIds]),
+  ]);
+  for (const result of privateData) { assert.ifError(result.error); fail(result.count === 0, "private or cascading member data survived withdrawal replay"); }
+}
 
 const pendingResult = await admin.from("lt_withdrawals").select("owner_id").not("started_at", "is", null);
 assert.ifError(pendingResult.error);
@@ -329,9 +416,9 @@ for (let page = 1; ; page++) {
   restoredAuth.push(...result.data.users);
   if (result.data.users.length < 500) break;
 }
-fail(restoredAuth.length === users.length && users.every((user) => restoredAuth.some((row) => row.id === user.id)), "restored Auth UUID inventory differs from snapshot");
-if (users.length) {
-  const first = users.find((user) => user.email && restoredPasswords.has(user.id));
+fail(restoredAuth.length === activeSnapshotUsers.length && activeSnapshotUsers.every((user) => restoredAuth.some((row) => row.id === user.id)), "restored Auth UUID inventory differs from snapshot and withdrawal ledger");
+if (activeSnapshotUsers.length) {
+  const first = activeSnapshotUsers.find((user) => user.email && restoredPasswords.has(user.id));
   if (first) {
     const authClient = createClient(api.origin, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const signedIn = await authClient.auth.signInWithPassword({ email: first.email, password: restoredPasswords.get(first.id) });
@@ -342,5 +429,5 @@ if (users.length) {
     fail(Boolean(reset.data.properties?.hashed_token), "password reset link was not generated by local Auth API");
   }
 }
-console.log(`PASS: captured synthetic snapshot components restored; users=${users.length}; objects=${objectMap.size}; tables=${expectedTables.length}; public database RLS/grants/RPC, selected Auth/Storage triggers, Storage policies, data links and bytes verified; durationMs=${Date.now() - startedMs}`);
+console.log(`PASS: captured snapshot components restored; users=${restoredAuth.length}; withdrawalLedgerEntries=${ledger.entries.length}; replayedWithdrawals=${withdrawnUsers.length}; objects=${objectMap.size}; tables=${expectedTables.length}; public database RLS/grants/RPC, selected Auth/Storage triggers, Storage policies, data links and bytes verified; durationMs=${Date.now() - startedMs}`);
 console.log("NOTE: Auth password hashes, external-provider identities, MFA factors, signing keys, sessions and project settings are not captured; password reset and managed-service reconfiguration are required after recovery.");
