@@ -55,8 +55,8 @@ node -e 'const fs=require("node:fs");const assert=require("node:assert/strict");
 psql --dbname="$DB_URL" -X -c "notify pgrst, 'reload schema'"
 sleep 2
 # Compile the same browser configuration used by the application, with this stack's public key.
-(cd "$root" && NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" NEXT_PUBLIC_MEMBER_SAFETY=true pnpm build && pnpm exec tsc --noEmit)
-(cd "$root" && export NEXT_PUBLIC_SUPABASE_URL="$API_URL" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" WITHDRAWAL_PROCESSING_ENABLED=true && exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3218) >"$workdir/web.log" 2>&1 &
+(cd "$root" && NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" NEXT_PUBLIC_MEMBER_SAFETY=true NEXT_PUBLIC_TURTLE_ADMIN_UID="$TEST_ADMIN_ID" pnpm build && pnpm exec tsc --noEmit)
+(cd "$root" && export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_TURTLE_ADMIN_UID="$TEST_ADMIN_ID" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" WITHDRAWAL_PROCESSING_ENABLED=true && exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3218) >"$workdir/web.log" 2>&1 &
 web_pid=$!
 for attempt in {1..40}; do
   if curl -fsS http://127.0.0.1:3218/login -o /dev/null; then break; fi

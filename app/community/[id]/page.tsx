@@ -15,6 +15,7 @@ import { useParams, useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 
 import { getSupabase } from "@/lib/supabase";
+import { ADMIN_UID } from "@/lib/admin-identity";
 
 import {
   ArrowLeft,
@@ -53,8 +54,6 @@ type NewImage = {
   preview: string;
 };
 
-const ADMIN_UID =
-  "5226f8c2-84ca-4189-b2a1-3a569bd3205c";
 
 const BUCKET = "tortoise-post-images";
 const MAX_IMAGES = 5;

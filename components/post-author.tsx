@@ -4,9 +4,8 @@
 import { useEffect, useState } from "react";
 import { UserRound } from "lucide-react";
 import { getSupabase } from "@/lib/supabase";
+import { ADMIN_UID } from "@/lib/admin-identity";
 
-const ADMIN_UID =
-  "5226f8c2-84ca-4189-b2a1-3a569bd3205c";
 
 type AuthorRow = {
   post_id: string;

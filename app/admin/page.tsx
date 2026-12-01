@@ -31,9 +31,7 @@ import {
 } from "lucide-react";
 
 import { getSupabase } from "@/lib/supabase";
-
-const ADMIN_UID =
-  "5226f8c2-84ca-4189-b2a1-3a569bd3205c";
+import { ADMIN_UID } from "@/lib/admin-identity";
 
 type Member = {
   nickname: string;
