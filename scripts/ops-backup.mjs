@@ -166,10 +166,14 @@ try {
   assert.ok(hookEntries.some((line) => line.includes(" POLICY storage objects ")), "Storage object RLS policies are missing from hook inventory");
   const deferredGuardNames = new Set(["lt_deny_pending_auth_update", "lt_check_photo_write", "lt_deny_pending_photo_write"]);
   const deferredGuardEntries = hookEntries.filter((line) =>
-    /^\\d+;\\s+\\d+\\s+\\d+\\s+TRIGGER\\s+/.test(line)
-      && [...deferredGuardNames].some((name) => line.includes(` ${name} `))
+    [...deferredGuardNames].some((name) => line.includes(` ${name} `))
   );
-  assert.equal(deferredGuardEntries.length, deferredGuardNames.size, "withdrawal guard triggers are missing from the deferred restore inventory");
+  const deferredGuardCounts = [...deferredGuardNames].map((name) =>
+    hookEntries.filter((line) => line.includes(` ${name} `)).length
+  );
+  assert.ok(deferredGuardEntries.length === deferredGuardNames.size
+    && deferredGuardCounts.every((count) => count === 1),
+  `withdrawal guard inventory mismatch: count=${deferredGuardEntries.length}; matches=${deferredGuardCounts.join(",")}`);
   const preUploadHookEntries = hookEntries.filter((line) => line.startsWith(";") || !deferredGuardEntries.includes(line));
   const hookListPath = path.join(snapshotDir, "managed-hooks.list");
   const preUploadHookListPath = path.join(snapshotDir, "managed-hooks-preupload.list");
