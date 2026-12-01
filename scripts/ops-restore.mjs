@@ -63,7 +63,7 @@ for (const entry of manifest.files) {
   fail(bytes.length === entry.bytes && digest(bytes) === entry.sha256, `snapshot integrity mismatch: ${entry.path}`);
   verifiedFiles.set(entry.path, bytes);
 }
-fail(verifiedFiles.has("public.dump") && verifiedFiles.has("managed-hooks.dump") && verifiedFiles.has("managed-hooks.list") && verifiedFiles.has("auth-users.json") && verifiedFiles.has("storage-manifest.json"), "snapshot is missing a required restore component");
+fail(verifiedFiles.has("public.dump") && verifiedFiles.has("public.list") && verifiedFiles.has("managed-hooks.dump") && verifiedFiles.has("managed-hooks.list") && verifiedFiles.has("auth-users.json") && verifiedFiles.has("storage-manifest.json"), "snapshot is missing a required restore component");
 try {
   await access(path.join(snapshotDir, "INCOMPLETE"));
   fail(false, "snapshot is marked INCOMPLETE");
@@ -168,18 +168,19 @@ for (const user of users) {
   assert.ifError(created.error);
   fail(created.data.user.id === user.id, "Auth Admin API did not retain the restored synthetic UUID");
   restoredPasswords.set(user.id, password);
-}const pgArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "--exit-on-error", "--no-owner", "--no-create", "/backup/public.dump"];
+}
+const pgArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "--exit-on-error", "--no-owner", "--no-create", "--use-list", "/backup/public.list", "/backup/public.dump"];
 if (dockerClient) {
   const archiveDir = path.dirname(snapshotDir);
   const archiveName = path.basename(snapshotDir);
-  await run("docker", ["run", "--rm", "--network", "host", "--volume", `${archiveDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_restore", ...pgArgs.map((arg) => arg === "/backup/public.dump" ? `/backup/${archiveName}/public.dump` : arg)], pgEnv, "public database restore");
+  await run("docker", ["run", "--rm", "--network", "host", "--volume", `${archiveDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_restore", ...pgArgs.map((arg) => arg === "/backup/public.list" ? `/backup/${archiveName}/public.list` : arg === "/backup/public.dump" ? `/backup/${archiveName}/public.dump` : arg)], pgEnv, "public database restore");
   await run("docker", ["run", "--rm", "--network", "host", "--volume", `${archiveDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_restore", "--exit-on-error", "--no-owner", "--use-list", `/backup/${archiveName}/managed-hooks.list`, "--dbname", databaseName, "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), `/backup/${archiveName}/managed-hooks.dump`], pgEnv, "managed Auth/Storage hook restore");
   const hookCounts = await runCapture("docker", ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-XAt", "-c", "select (select count(*) from pg_trigger where not tgisinternal and tgname in ('lt_finish_withdrawal','lt_deny_pending_auth_update','lt_check_photo_write','lt_deny_pending_photo_write'))::text || '|' || (select count(*) from pg_policies where schemaname='storage' and tablename='objects')::text"], pgEnv);
   const [triggerCount, storagePolicyCount] = hookCounts.split("|").map(Number);
   fail(triggerCount >= 4 && storagePolicyCount > 0, "restored managed Auth/Storage trigger or policy definitions are incomplete");
   await run("docker", ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-X", "-c", "NOTIFY pgrst, 'reload schema'"], pgEnv);
 } else {
-  await run("pg_restore", [...pgArgs.slice(0, -1), path.join(snapshotDir, "public.dump")], pgEnv);
+  await run("pg_restore", [...pgArgs.slice(0, -3), "--use-list", path.join(snapshotDir, "public.list"), path.join(snapshotDir, "public.dump")], pgEnv);
   await run("pg_restore", ["--exit-on-error", "--no-owner", "--use-list", path.join(snapshotDir, "managed-hooks.list"), "--dbname", databaseName, "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), path.join(snapshotDir, "managed-hooks.dump")], pgEnv);
   const hookCounts = await runCapture("psql", ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-XAt", "-c", "select (select count(*) from pg_trigger where not tgisinternal and tgname in ('lt_finish_withdrawal','lt_deny_pending_auth_update','lt_check_photo_write','lt_deny_pending_photo_write'))::text || '|' || (select count(*) from pg_policies where schemaname='storage' and tablename='objects')::text"], pgEnv);
   const [triggerCount, storagePolicyCount] = hookCounts.split("|").map(Number);

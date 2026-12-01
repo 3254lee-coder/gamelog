@@ -126,10 +126,25 @@ try {
   } else {
     await run("pg_dump", dumpArgs, dbEnv);
   }
+  const dockerPrefix = ["run", "--rm", "--network", "host", "--volume", `${snapshotDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17"];
   const files = [{ path: "public.dump", bytes: (await stat(dumpPath)).size, sha256: await digestFile(dumpPath) }];
+  const publicToc = dockerTestClient
+    ? await new Promise((resolve, reject) => {
+      const child = spawn("docker", [...dockerPrefix, "pg_restore", "--list", "/backup/public.dump"], { env: dbEnv, stdio: ["ignore", "pipe", "ignore"] });
+      let output = "";
+      child.stdout.setEncoding("utf8"); child.stdout.on("data", (chunk) => { output += chunk; });
+      child.once("error", reject); child.once("exit", (code) => code === 0 ? resolve(output) : reject(new Error(`pg_restore list failed with exit ${code}`)));
+    })
+    : spawnSync("pg_restore", ["--list", dumpPath], { encoding: "utf8" }).stdout;
+  assert.ok(publicToc, "public database archive inventory could not be read");
+  const publicEntries = publicToc.split(/\r?\n/).filter((line) =>
+    line.startsWith(";") || (/^\d+;\s+\d+\s+\d+\s+/.test(line) && !/^\d+;\s+\d+\s+\d+\s+(SCHEMA - public|COMMENT - SCHEMA public)\b/.test(line))
+  );
+  const publicListPath = path.join(snapshotDir, "public.list");
+  await writeFile(publicListPath, `${publicEntries.join("\n")}\n`, { mode: 0o600, flag: "wx" });
+  files.push({ path: "public.list", bytes: (await stat(publicListPath)).size, sha256: await digestFile(publicListPath) });
   const managedHooksPath = path.join(snapshotDir, "managed-hooks.dump");
   const hooksArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--schema=auth", "--schema=storage", "--schema-only", "--section=post-data", "--no-owner", "--no-acl", "--file", dockerTestClient ? "/backup/managed-hooks.dump" : managedHooksPath];
-  const dockerPrefix = ["run", "--rm", "--network", "host", "--volume", `${snapshotDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17"];
   if (dockerTestClient) await run("docker", [...dockerPrefix, "pg_dump", ...hooksArgs], dbEnv);
   else await run("pg_dump", hooksArgs, dbEnv);
   const toc = dockerTestClient
