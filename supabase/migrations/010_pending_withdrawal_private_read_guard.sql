@@ -25,7 +25,15 @@ using (user_id = (select auth.uid()) and not public.lt_self_has_pending_withdraw
 drop policy if exists notifications_own_select on public.tortoise_notifications;
 create policy notifications_own_select on public.tortoise_notifications
 for select to authenticated
-using (recipient_id = (select auth.uid()) and not public.lt_self_has_pending_withdrawal());
+using (
+  recipient_id = (select auth.uid())
+  and not public.lt_self_has_pending_withdrawal()
+  and exists (
+    select from public.tortoise_comments c
+    where c.id = tortoise_notifications.comment_id
+      and (c.author_id is null or not public.lt_is_blocked_author(c.author_id))
+  )
+);
 
 drop policy if exists growth_photos_select_own on storage.objects;
 create policy growth_photos_select_own on storage.objects
@@ -37,4 +45,3 @@ using (
 );
 
 commit;
-
