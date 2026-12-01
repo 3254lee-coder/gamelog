@@ -203,6 +203,9 @@ const beforePendingPrivateRead={
   photo:ok(await A.client.storage.from(diary).download(A.id+"/growth.png")),
 };
 assert.ok(beforePendingPrivateRead.turtle.length&&beforePendingPrivateRead.growth.length&&beforePendingPrivateRead.notices.length&&beforePendingPrivateRead.photo);
+const ownNoticeReadAt=new Date().toISOString();
+ok(await A.client.from("tortoise_notifications").update({read_at:ownNoticeReadAt})
+  .eq("id",ownNotice.id).eq("recipient_id",A.id));
 const submit=()=>A.client.from("lt_withdrawals").insert({owner_id:A.id});
 ok(await submit());assert.equal((await submit()).error?.code,"23505");
 const pendingPost=await A.client.from("tortoise_posts").insert({author_id:A.id,title:"대기 중 쓰기",content:"차단되어야 합니다"});assertWithdrawalWriteBlocked(pendingPost);
@@ -218,7 +221,9 @@ assert.equal(ok(await admin.auth.admin.getUserById(A.id)).user.id,A.id);
 
 const pendingRead=await A.client.from("tortoise_notifications").update({read_at:null})
   .eq("id",ownNotice.id).eq("recipient_id",A.id);
-assertWithdrawalWriteBlocked(pendingRead);
+if(pendingRead.error)assertWithdrawalWriteBlocked(pendingRead);
+assert.equal(ok(await admin.from("tortoise_notifications").select("read_at").eq("id",ownNotice.id).single()).read_at,ownNoticeReadAt,
+  "pending member notification update must not reach the database");
 assert.deepEqual(ok(await A.client.from("tortoises").select("id").eq("id",turtle.id)),[],"pending member must not directly read private tortoise data");
 assert.deepEqual(ok(await A.client.from("tortoise_growth_records").select("id").eq("user_id",A.id)),[],"pending member must not directly read growth records");
 assert.deepEqual(ok(await A.client.from("tortoise_notifications").select("id").eq("recipient_id",A.id)),[],"pending member must not directly read notifications");
@@ -349,4 +354,3 @@ assert.ok((await admin.storage.from(gallery).download(B.id+"/keep.png")).data);
 assert.ok((await admin.storage.from(gallery).download(A.id+"/post.png")).error);
 assert.ok((await admin.storage.from(diary).download(A.id+"/growth.png")).error);
 console.log("PASS: real Auth admin deletion, B reply/photo preservation, tombstones, GAMELOG review cascade, personal cleanup and retry.");
-
