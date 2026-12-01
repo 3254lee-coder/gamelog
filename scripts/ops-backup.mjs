@@ -137,9 +137,13 @@ try {
     })
     : spawnSync("pg_restore", ["--list", dumpPath], { encoding: "utf8" }).stdout;
   assert.ok(publicToc, "public database archive inventory could not be read");
-  const publicEntries = publicToc.split(/\r?\n/).filter((line) =>
-    line.startsWith(";") || (/^\d+;\s+\d+\s+\d+\s+/.test(line) && !/^\d+;\s+\d+\s+\d+\s+(SCHEMA - public|COMMENT - SCHEMA public)\b/.test(line))
-  );
+  // A portable managed-service restore cannot replay role-specific DEFAULT ACL
+  // entries owned by Supabase-managed roles. Preserve ordinary object ACLs and
+  // policies; the target project's managed defaults remain in force.
+  const publicEntries = publicToc.split(/\r?\n/).filter((line) => {
+    if (/^\d+;\s+\d+\s+\d+\s+DEFAULT ACL\b/.test(line)) return false;
+    return line.startsWith(";") || (/^\d+;\s+\d+\s+\d+\s+/.test(line) && !/^\d+;\s+\d+\s+\d+\s+(SCHEMA - public|COMMENT - SCHEMA public)\b/.test(line));
+  });
   const publicListPath = path.join(snapshotDir, "public.list");
   await writeFile(publicListPath, `${publicEntries.join("\n")}\n`, { mode: 0o600, flag: "wx" });
   files.push({ path: "public.list", bytes: (await stat(publicListPath)).size, sha256: await digestFile(publicListPath) });
