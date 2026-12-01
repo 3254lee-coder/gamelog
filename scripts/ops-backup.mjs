@@ -164,10 +164,23 @@ try {
   const hookEntries = tocLines.filter((line) => line.startsWith(";") || /^\d+;\s+\d+\s+\d+\s+POLICY\s+storage\s+objects\s/.test(line) || /^\d+;\s+\d+\s+\d+\s+TRIGGER\s+(auth\s+users|storage\s+objects)\s+lt_/.test(line));
   for (const expected of ["lt_finish_withdrawal", "lt_deny_pending_auth_update", "lt_check_photo_write", "lt_deny_pending_photo_write"]) assert.ok(hookEntries.some((line) => line.includes(` ${expected} `)), `managed trigger is absent from hook inventory: ${expected}`);
   assert.ok(hookEntries.some((line) => line.includes(" POLICY storage objects ")), "Storage object RLS policies are missing from hook inventory");
+  const deferredGuardNames = new Set(["lt_deny_pending_auth_update", "lt_check_photo_write", "lt_deny_pending_photo_write"]);
+  const deferredGuardEntries = hookEntries.filter((line) =>
+    /^\\d+;\\s+\\d+\\s+\\d+\\s+TRIGGER\\s+/.test(line)
+      && [...deferredGuardNames].some((name) => line.includes(` ${name} `))
+  );
+  assert.equal(deferredGuardEntries.length, deferredGuardNames.size, "withdrawal guard triggers are missing from the deferred restore inventory");
+  const preUploadHookEntries = hookEntries.filter((line) => line.startsWith(";") || !deferredGuardEntries.includes(line));
   const hookListPath = path.join(snapshotDir, "managed-hooks.list");
+  const preUploadHookListPath = path.join(snapshotDir, "managed-hooks-preupload.list");
+  const deferredGuardListPath = path.join(snapshotDir, "managed-hooks-deferred.list");
   await writeFile(hookListPath, `${hookEntries.join("\n")}\n`, { mode: 0o600, flag: "wx" });
+  await writeFile(preUploadHookListPath, `${preUploadHookEntries.join("\n")}\n`, { mode: 0o600, flag: "wx" });
+  await writeFile(deferredGuardListPath, `${["; Withdrawal write guards are installed only after owner-scoped Storage API upload in an isolated loopback restore.", ...tocLines.filter((line) => line.startsWith(";")).slice(0, 8), ...deferredGuardEntries].join("\n")}\n`, { mode: 0o600, flag: "wx" });
   files.push({ path: "managed-hooks.dump", bytes: (await stat(managedHooksPath)).size, sha256: await digestFile(managedHooksPath) });
   files.push({ path: "managed-hooks.list", bytes: (await stat(hookListPath)).size, sha256: await digestFile(hookListPath) });
+  files.push({ path: "managed-hooks-preupload.list", bytes: (await stat(preUploadHookListPath)).size, sha256: await digestFile(preUploadHookListPath) });
+  files.push({ path: "managed-hooks-deferred.list", bytes: (await stat(deferredGuardListPath)).size, sha256: await digestFile(deferredGuardListPath) });
   {
     const allUsers = initialUsers.map((u) => ({
         id: u.id, email: u.email?.trim() || null, phone: u.phone?.trim() || null,
