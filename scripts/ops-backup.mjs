@@ -4,9 +4,10 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { constants as fsConstants, copyFile, lstat, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
+import { assertDatabaseLsnStable, canReuseStorageBytes, toBackupAuthUser } from "./ops-backup-data.mjs";
 
 const args = process.argv.slice(2);
 const value = (name) => {
@@ -75,6 +76,14 @@ const run = (command, commandArgs, env) => new Promise((resolve, reject) => {
   child.once("error", reject);
   child.once("exit", (code) => code === 0 ? resolve() : reject(new Error(`${command} failed with exit ${code}`)));
 });
+const runCapture = (command, commandArgs, env) => new Promise((resolve, reject) => {
+  const child = spawn(command, commandArgs, { env, stdio: ["ignore", "pipe", "ignore"] });
+  let output = "";
+  child.stdout.setEncoding("utf8");
+  child.stdout.on("data", (chunk) => { output += chunk; });
+  child.once("error", reject);
+  child.once("exit", (code) => code === 0 ? resolve(output.trim()) : reject(new Error(`${command} failed with exit ${code}`)));
+});
 try {
   const admin = createClient(api.origin, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const listAllUsers = async () => {
@@ -119,6 +128,15 @@ try {
   const dbName = decodeURIComponent(db.pathname.slice(1));
   const dumpPath = path.join(snapshotDir, "public.dump");
   const dbEnv = { ...process.env, PGPASSWORD: pgpass, PGSSLMODE: isLoopback ? "disable" : "require" };
+  const lsnArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "-XAt", "-c", "select pg_catalog.pg_current_wal_lsn()::text"];
+  const readDatabaseLsn = async () => {
+    const output = dockerTestClient
+      ? await runCapture("docker", ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", ...lsnArgs], dbEnv)
+      : await runCapture("psql", lsnArgs, dbEnv);
+    assert.match(output, /^[0-9A-F]+\/[0-9A-F]+$/i, "database WAL position could not be verified");
+    return output;
+  };
+  const databaseLsnBeforeDump = await readDatabaseLsn();
   const dumpArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--serializable-deferrable", "--schema=public", "--schema=supabase_migrations", "--no-owner", "--file", dockerTestClient ? "/backup/public.dump" : dumpPath];
   if (dockerTestClient) {
     assert.ok(isLoopback, "containerized pg_dump is allowed only against loopback");
@@ -126,6 +144,8 @@ try {
   } else {
     await run("pg_dump", dumpArgs, dbEnv);
   }
+  const databaseLsnAfterDump = await readDatabaseLsn();
+  assertDatabaseLsnStable(databaseLsnBeforeDump, databaseLsnAfterDump);
   const dockerPrefix = ["run", "--rm", "--network", "host", "--volume", `${snapshotDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17"];
   const files = [{ path: "public.dump", bytes: (await stat(dumpPath)).size, sha256: await digestFile(dumpPath) }];
   const publicToc = dockerTestClient
@@ -185,14 +205,9 @@ try {
   files.push({ path: "managed-hooks.list", bytes: (await stat(hookListPath)).size, sha256: await digestFile(hookListPath) });
   files.push({ path: "managed-hooks-preupload.list", bytes: (await stat(preUploadHookListPath)).size, sha256: await digestFile(preUploadHookListPath) });
   files.push({ path: "managed-hooks-deferred.list", bytes: (await stat(deferredGuardListPath)).size, sha256: await digestFile(deferredGuardListPath) });
+  const storageTransfer = { baseline: null, downloadedObjects: 0, downloadedBytes: 0, reusedObjects: 0, reusedBytes: 0 };
   {
-    const allUsers = initialUsers.map((u) => ({
-        id: u.id, email: u.email?.trim() || null, phone: u.phone?.trim() || null,
-        email_confirmed_at: u.email_confirmed_at ?? null,
-        phone_confirmed_at: u.phone_confirmed_at ?? null,
-        created_at: u.created_at, updated_at: u.updated_at,
-        is_anonymous: Boolean(u.is_anonymous), app_metadata: u.app_metadata, user_metadata: u.user_metadata,
-      }));
+    const allUsers = initialUsers.map(toBackupAuthUser);
     const authPath = path.join(snapshotDir, "auth-users.json");
     await writeFile(authPath, JSON.stringify(allUsers), { mode: 0o600, flag: "wx" });
     files.push({ path: "auth-users.json", bytes: (await stat(authPath)).size, sha256: await digestFile(authPath) });
@@ -204,6 +219,35 @@ try {
       assert.ok(resolved.startsWith(path.resolve(snapshotDir, "storage") + path.sep), "Storage path escaped backup root");
       return resolved;
     };
+    // Reuse bytes only from a completed, same-project snapshot whose manifest
+    // and candidate object hashes verify. This is Storage transfer reuse only;
+    // database dumps and each new snapshot remain complete and self-contained.
+    const prior = [];
+    for (const entry of await readdir(targetRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.isSymbolicLink() || !entry.name.startsWith("lt-backup-") || entry.name === path.basename(snapshotDir)) continue;
+      const directory = path.join(targetRoot, entry.name);
+      try {
+        await lstat(path.join(directory, "INCOMPLETE"));
+        continue;
+      } catch (error) { if (error?.code !== "ENOENT") throw error; }
+      try {
+        const manifest = JSON.parse(await readFile(path.join(directory, "manifest.json"), "utf8"));
+        const storageManifestPath = path.join(directory, "storage-manifest.json");
+        const storageManifestBytes = await readFile(storageManifestPath);
+        const recordedManifest = manifest.files?.find((file) => file.path === "storage-manifest.json");
+        if (manifest.format !== "like-turtle-backup-v1" || manifest.projectRef !== ref || !recordedManifest
+          || recordedManifest.bytes !== storageManifestBytes.length || recordedManifest.sha256 !== createHash("sha256").update(storageManifestBytes).digest("hex")) continue;
+        const storageManifest = JSON.parse(storageManifestBytes.toString("utf8"));
+        if (!Array.isArray(storageManifest.objects)) continue;
+        prior.push({ directory, name: entry.name, finishedAt: Date.parse(manifest.finishedAt), manifest, objects: storageManifest.objects });
+      } catch { /* Invalid or incomplete snapshots are never used as baselines. */ }
+    }
+    prior.sort((a, b) => b.finishedAt - a.finishedAt);
+    const baseline = prior[0];
+    if (baseline) storageTransfer.baseline = baseline.name;
+    const baselineObjects = new Map((baseline?.objects ?? [])
+      .filter((object) => object.id && object.updatedAt && Number.isFinite(object.reportedSize))
+      .map((object) => [`${object.bucket}/${object.path}`, object]));
     for (const bucket of buckets) {
       const walk = async (prefix = "") => {
         for (let offset = 0; ; offset += 100) {
@@ -212,22 +256,55 @@ try {
           for (const entry of listed.data) {
             const name = prefix ? `${prefix}/${entry.name}` : entry.name;
             if (!entry.id && !entry.metadata) { await walk(name); continue; }
-            const downloaded = await admin.storage.from(bucket.name).download(name);
-            assert.ifError(downloaded.error);
             const localPath = safeObjectPath(bucket.name, name);
             await mkdir(path.dirname(localPath), { recursive: true, mode: 0o700 });
-            const bytes = Buffer.from(await downloaded.data.arrayBuffer());
-            await writeFile(localPath, bytes, { mode: 0o600, flag: "wx" });
+            const previous = baselineObjects.get(`${bucket.name}/${name}`);
+            const unchanged = previous && canReuseStorageBytes(previous, entry)
+              && Number.isFinite(previous.bytes) && previous.bytes === (entry.metadata?.size ?? previous.bytes);
+            let bytes;
+            let contentType;
+            let cacheControl;
+            if (unchanged) {
+              const priorFile = path.join(baseline.directory, path.relative(snapshotDir, localPath));
+              const priorInfo = await lstat(priorFile).catch(() => null);
+              const priorRecord = baseline.manifest.files.find((file) => file.path === path.relative(baseline.directory, priorFile).split(path.sep).join("/"));
+              if (priorInfo?.isFile() && !priorInfo.isSymbolicLink() && priorRecord
+                && priorInfo.size === priorRecord.bytes) {
+                bytes = await readFile(priorFile);
+                const priorHash = createHash("sha256").update(bytes).digest("hex");
+                if (priorHash === priorRecord.sha256 && bytes.length === previous.bytes) {
+                  await copyFile(priorFile, localPath, fsConstants.COPYFILE_EXCL);
+                  contentType = previous.contentType ?? "application/octet-stream";
+                  cacheControl = previous.cacheControl ?? null;
+                  storageTransfer.reusedObjects++;
+                  storageTransfer.reusedBytes += bytes.length;
+                } else bytes = undefined;
+              }
+            }
+            if (!bytes) {
+              const downloaded = await admin.storage.from(bucket.name).download(name);
+              assert.ifError(downloaded.error);
+              bytes = Buffer.from(await downloaded.data.arrayBuffer());
+              await writeFile(localPath, bytes, { mode: 0o600, flag: "wx" });
+              contentType = downloaded.data.type || entry.metadata?.mimetype || "application/octet-stream";
+              cacheControl = entry.metadata?.cacheControl ?? null;
+              storageTransfer.downloadedObjects++;
+              storageTransfer.downloadedBytes += bytes.length;
+            }
             const sha256 = createHash("sha256").update(bytes).digest("hex");
             const relative = path.relative(snapshotDir, localPath).split(path.sep).join("/");
             files.push({ path: relative, bytes: bytes.length, sha256 });
             objectManifest.push({
               bucket: bucket.name,
               path: name,
+              id: entry.id ?? null,
+              updatedAt: entry.updated_at ?? null,
+              reportedSize: entry.metadata?.size ?? null,
+              etag: entry.metadata?.eTag ?? entry.metadata?.etag ?? null,
               bytes: bytes.length,
               sha256,
-              contentType: downloaded.data.type || entry.metadata?.mimetype || "application/octet-stream",
-              cacheControl: entry.metadata?.cacheControl ?? null,
+              contentType,
+              cacheControl,
             });
           }
           if (listed.data.length < 100) break;
@@ -276,7 +353,7 @@ try {
     files.push({ path: "storage-manifest.json", bytes: (await stat(storagePath)).size, sha256: await digestFile(storagePath) });
   }
   const finishedAt = new Date().toISOString();
-  const manifest = { format: "like-turtle-backup-v1", projectRef: ref, startedAt, finishedAt, consistency: "PostgreSQL dump is transaction-consistent using a serializable deferrable snapshot. Auth users, Storage object inventories and bucket settings were hashed before and after export; changed inventories cause the snapshot to remain INCOMPLETE. Cross-service atomicity is not available, and application path references are checked against Storage objects before completion.", inventory: { authUsers: initialUsers.length, authSha256: initialAuthFingerprint, storageObjects: initialStorageInventory.length, storageSha256: initialStorageFingerprint, storageBuckets: buckets.length, bucketSettingsSha256: initialBucketFingerprint }, limitations: ["Auth passwords, identities, MFA factors, signing keys, sessions, and Auth settings are not included; restore generates temporary passwords and requires password reset.", "Supabase-managed database objects and project settings outside public/supabase_migrations plus selected Auth/Storage policies and project-owned triggers require separate managed-service setup."], files };
+  const manifest = { format: "like-turtle-backup-v1", projectRef: ref, startedAt, finishedAt, databaseLsn: { beforeDump: databaseLsnBeforeDump, afterDump: databaseLsnAfterDump }, storageTransfer, consistency: "The public database dump uses a serializable-deferrable transaction snapshot. PostgreSQL WAL position is read immediately before and after the dump; any movement leaves the snapshot incomplete. Auth users, Storage object inventories and bucket settings are hashed before and after export; changed inventories leave the snapshot incomplete. Cross-service atomicity is not available, and application path references are checked against Storage objects before completion.", inventory: { authUsers: initialUsers.length, authSha256: initialAuthFingerprint, storageObjects: initialStorageInventory.length, storageSha256: initialStorageFingerprint, storageBuckets: buckets.length, bucketSettingsSha256: initialBucketFingerprint }, limitations: ["Auth passwords, identities, MFA factors, signing keys, sessions, and Auth settings are not included; restore generates temporary passwords and requires password reset.", "Supabase-managed database objects and project settings outside public/supabase_migrations plus selected Auth/Storage policies and project-owned triggers require separate managed-service setup."], files };
   await writeFile(path.join(snapshotDir, "manifest.json"), JSON.stringify(manifest, null, 2), { mode: 0o600, flag: "wx" });
   const { unlink } = await import("node:fs/promises");
   await unlink(partial);
@@ -285,3 +362,4 @@ try {
   console.error(`Backup incomplete; preserve the partial snapshot for operator review. Error category: ${error.name ?? "unknown"}.`);
   process.exitCode = 1;
 }
+

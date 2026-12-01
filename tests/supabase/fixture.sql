@@ -8,6 +8,9 @@ create table public.tortoise_pinned_posts(post_id uuid primary key references pu
 create table public.tortoises(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users on delete cascade,name text);
 create table public.tortoise_growth_records(id uuid primary key default gen_random_uuid(),tortoise_id uuid references public.tortoises on delete cascade,user_id uuid references auth.users on delete cascade,memo text);
 create table public.lt_test_hold(owner_id uuid references auth.users);
+alter table public.lt_test_hold enable row level security;
+revoke all on public.lt_test_hold from public, anon, authenticated;
+grant all on public.lt_test_hold to service_role;
 alter table public.tortoise_posts enable row level security;
 alter table public.tortoise_comments enable row level security;
 create policy posts_public_read on public.tortoise_posts for select to authenticated using(true);
@@ -25,17 +28,28 @@ grant select on public.reviews to anon,authenticated;
 grant insert,update,delete on public.reviews to authenticated;
 
 alter table public.tortoise_pinned_posts enable row level security;
+create table public.lt_test_admins(user_id uuid primary key);
+alter table public.lt_test_admins enable row level security;
+revoke all on public.lt_test_admins from public,anon,authenticated;
+grant all on public.lt_test_admins to service_role;
+create function public.lt_test_is_admin() returns boolean
+language sql stable security definer set search_path='' as $$
+  select exists(select 1 from public.lt_test_admins a where a.user_id=(select auth.uid()))
+$$;
+revoke all on function public.lt_test_is_admin() from public,anon;
+grant execute on function public.lt_test_is_admin() to authenticated;
 create policy pinned_public_read on public.tortoise_pinned_posts for select to anon,authenticated using(true);
 create policy pinned_admin_insert on public.tortoise_pinned_posts for insert to authenticated
-  with check((select auth.uid())='5226f8c2-84ca-4189-b2a1-3a569bd3205c'::uuid);
+  with check((select public.lt_test_is_admin()));
 create policy pinned_admin_delete on public.tortoise_pinned_posts for delete to authenticated
-  using((select auth.uid())='5226f8c2-84ca-4189-b2a1-3a569bd3205c'::uuid);
+  using((select public.lt_test_is_admin()));
 grant select on public.tortoise_pinned_posts to anon,authenticated;
 grant insert,delete on public.tortoise_pinned_posts to authenticated;
 create policy fixture_upload on storage.objects for insert to authenticated with check (bucket_id in ('tortoise-growth-photos','tortoise-post-images') and (storage.foldername(name))[1]=auth.uid()::text);
 
 -- Failure injection, local fixture only. Exercise Storage's real DELETE endpoint.
 create table public.lt_test_storage_hold(owner_id uuid primary key);
+alter table public.lt_test_storage_hold enable row level security;
 revoke all on public.lt_test_storage_hold from public, anon, authenticated;
 grant all on public.lt_test_storage_hold to service_role;
 create function public.lt_test_fail_photo_delete() returns trigger
@@ -293,7 +307,7 @@ declare
   today_kst date := (now() at time zone 'Asia/Seoul')::date;
   result jsonb;
 begin
-  if auth.uid() is distinct from '5226f8c2-84ca-4189-b2a1-3a569bd3205c'::uuid then
+  if not (select public.lt_test_is_admin()) then
     raise exception '관리자 권한이 필요합니다.' using errcode='42501';
   end if;
 
@@ -352,3 +366,4 @@ end;
 $dashboard$;
 revoke all on function public.get_tortoise_admin_dashboard() from public,anon;
 grant execute on function public.get_tortoise_admin_dashboard() to authenticated;
+

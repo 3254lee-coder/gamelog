@@ -27,18 +27,30 @@ source "$workdir/local.env"
 set +a
 [[ "$API_URL" == http://127.0.0.1:54321 || "$API_URL" == http://localhost:54321 ]]
 [[ "$DB_URL" == *@127.0.0.1:54322/postgres || "$DB_URL" == *@localhost:54322/postgres ]]
+export TEST_ADMIN_ID="$(node -e 'process.stdout.write(require("node:crypto").randomUUID())')"
 
 psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$root/tests/supabase/fixture.sql"
-for file in "$root"/supabase/migrations/*.sql; do psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$file"; done
+apply_test_migrations() {
+  for file in "$root"/supabase/migrations/*.sql; do
+    if [[ "$(basename "$file")" == "001_moderation.sql" ]]; then
+      local synthetic_file="$workdir/001_moderation.synthetic.sql"
+      node "$root/tests/supabase/sanitize-admin-migration.mjs" "$file" "$synthetic_file" "$TEST_ADMIN_ID"
+      psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$synthetic_file"
+    else
+      psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$file"
+    fi
+  done
+}
+apply_test_migrations
 psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "create schema recovery_probe; create table recovery_probe.synthetic_records(id uuid primary key,payload jsonb not null)"
 # Supabase CLI normally records applied migration versions in this catalog.
 # The harness applies SQL files directly, so mirror its metadata with synthetic versions.
 psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text primary key, statements text[], name text)"
-psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "insert into supabase_migrations.schema_migrations(version) values ('001'),('002'),('003'),('004'),('005'),('006'),('007'),('008'),('009')"
+psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "insert into supabase_migrations.schema_migrations(version) values ('001'),('002'),('003'),('004'),('005'),('006'),('007'),('008'),('009'),('010')"
 # Execute the operator-facing preflight only against this disposable loopback database.
 psql --dbname="$DB_URL" -X -qAt -v ON_ERROR_STOP=1 \
   -f "$root/supabase/migration_preflight.sql" > "$workdir/migration_preflight.json"
-node -e 'const fs=require("node:fs");const assert=require("node:assert/strict");const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));assert.equal(d.format,"like-turtle-migration-preflight-v1");assert.equal(d.storage_protect_delete_definition_re_read,false);assert.ok(d.tables.some(t=>t.schema==="public"&&t.name==="reviews"&&t.present));assert.ok(d.tables.some(t=>t.schema==="storage"&&t.name==="objects"&&t.present));assert.ok(d.migration_rpc_metadata.some(f=>f.name==="lt_deny_pending_auth_update"));assert.deepEqual(d.applied_migration_versions,["001","002","003","004","005","006","007","008","009"]);assert.ok(!JSON.stringify(d).includes("synthetic-game"));' \
+node -e 'const fs=require("node:fs");const assert=require("node:assert/strict");const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));assert.equal(d.format,"like-turtle-migration-preflight-v1");assert.equal(d.storage_protect_delete_definition_re_read,false);assert.ok(d.tables.some(t=>t.schema==="public"&&t.name==="reviews"&&t.present));assert.ok(d.tables.some(t=>t.schema==="storage"&&t.name==="objects"&&t.present));assert.ok(d.migration_rpc_metadata.some(f=>f.name==="lt_deny_pending_auth_update"));assert.deepEqual(d.applied_migration_versions,["001","002","003","004","005","006","007","008","009","010"]);assert.ok(!JSON.stringify(d).includes("synthetic-game"));' \
   "$workdir/migration_preflight.json"
 psql --dbname="$DB_URL" -X -c "notify pgrst, 'reload schema'"
 sleep 2
@@ -94,7 +106,7 @@ restore_workdir="$(mktemp -d)"
   [[ "$API_URL" == http://127.0.0.1:54321 || "$API_URL" == http://localhost:54321 ]]
   [[ "$DB_URL" == *@127.0.0.1:54322/postgres || "$DB_URL" == *@localhost:54322/postgres ]]
   psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$root/tests/supabase/fixture.sql"
-  for file in "$root"/supabase/migrations/*.sql; do psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$file"; done
+  apply_test_migrations
   psql --dbname="$DB_URL" -X -c "notify pgrst, 'reload schema'"
   sleep 2
   psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$workdir/recovery-backup/schema.sql"
@@ -134,3 +146,4 @@ full_restore_workdir="$(mktemp -d)"
     LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir"
   supabase stop --no-backup >/dev/null
 )
+

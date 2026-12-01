@@ -5,8 +5,40 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { assertDatabaseLsnStable, canReuseStorageBytes, toBackupAuthUser } from "../scripts/ops-backup-data.mjs";
 
 const script = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../scripts/ops-backup-retention.mjs");
+const minimalUser = toBackupAuthUser({
+  id: "synthetic-user",
+  email: "turtle@example.invalid",
+  phone: null,
+  created_at: "2026-01-01T00:00:00.000Z",
+  updated_at: "2026-01-01T00:00:00.000Z",
+  email_confirmed_at: null,
+  phone_confirmed_at: null,
+  is_anonymous: false,
+  app_metadata: { provider: "email", providers: ["email"], internal_flag: "never-backup" },
+  user_metadata: { nickname: " Synthetic Turtle ", display_name: "Turtle", name: "Synthetic", address: "private", birthdate: "2000-01-01", access_level: "admin" },
+});
+assert.deepEqual(minimalUser.user_metadata, { nickname: "Synthetic Turtle", display_name: "Turtle", name: "Synthetic" });
+assert.equal(Object.hasOwn(minimalUser, "app_metadata"), false);
+assert.equal(Object.hasOwn(minimalUser.user_metadata, "address"), false);
+assert.equal(Object.hasOwn(minimalUser.user_metadata, "birthdate"), false);
+assert.equal(Object.hasOwn(minimalUser.user_metadata, "access_level"), false);
+assert.doesNotThrow(() => assertDatabaseLsnStable("0/1234", "0/1234"));
+assert.throws(() => assertDatabaseLsnStable("0/1234", "0/1235"), /leave snapshot incomplete/);
+assert.throws(() => assertDatabaseLsnStable("0/1234", ""), /leave snapshot incomplete/);
+const previousObject = { id: "synthetic-object", updatedAt: "2026-11-30T00:00:00Z", reportedSize: 3, bytes: 3,
+  etag: '"synthetic-etag-1"', contentType: "image/png", cacheControl: "3600" };
+const currentObject = { id: previousObject.id, updated_at: previousObject.updatedAt,
+  metadata: { size: 3, eTag: previousObject.etag, mimetype: "image/png", cacheControl: "3600" } };
+assert.equal(canReuseStorageBytes(previousObject, currentObject), true);
+assert.equal(canReuseStorageBytes({ ...previousObject, etag: null }, currentObject), false,
+  "objects without a stable API validator must be downloaded again");
+assert.equal(canReuseStorageBytes(previousObject, { ...currentObject, metadata: { ...currentObject.metadata, eTag: '"synthetic-etag-2"' } }), false,
+  "same-size content changes with a different validator must be downloaded again");
+assert.equal(canReuseStorageBytes(previousObject, { ...currentObject, metadata: { ...currentObject.metadata, cacheControl: "7200" } }), false,
+  "changed object metadata must be downloaded and recorded again");
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 async function snapshot(root, name, finishedAt, { incomplete = false } = {}) {
   const directory = path.join(root, name);
@@ -68,3 +100,4 @@ try {
 } finally {
   await rm(tempRoot, { recursive: true, force: true });
 }
+
