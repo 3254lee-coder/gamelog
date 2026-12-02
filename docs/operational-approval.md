@@ -8,6 +8,46 @@
 
 이 요청서는 승인 검토용이다. 운영 DB/Auth/Storage, 실제 회원, `main`, Vercel 운영 배포에는 접근하거나 변경하지 않았다. 자동 탈퇴도 활성화하지 않았다.
 
+## 2026-12-02 최종 운영 승인 보고
+
+**판정: 운영 승인 보류.** 현재는 **6단계 보안·데이터 무결성 독립 검수**이며 **5단계 운영 DB 호환성 검증**과 **7단계 기존 기능 전체 회귀 테스트**는 부분 완료다. 확정 단계 명칭은 [AGENTS.md](../AGENTS.md)에 따른다. 99%는 개발 및 운영 준비 추정치다. 전체 9단계 완료율과 운영 적합성은 증거로 별도 판정한다. 아래 판정은 이 문서의 과거 기록보다 우선한다.
+
+### 검증 증거
+
+| 범위 | 판정과 근거 |
+|---|---|
+| 탈퇴 원문 삭제 | 개발 SQL은 작성자 ID·제목·본문·닉네임·이미지 경로를 제거하거나 익명 문구로 대체한다. 다른 회원의 살아 있는 답글과 연결을 보존한다. 사진은 지원 Storage API로 삭제하며 소유권 불명 시 중단한다. GAMELOG 리뷰는 Auth 삭제의 FK cascade에 따라 삭제된다. |
+| 순차 탈퇴 | 마이그레이션 014는 현재 탈퇴자가 참여한 스레드에서 마지막 비탈퇴 답글이 없어졌을 때 불필요해진 익명 게시글·댓글을 정리한다. 기존 컨텐츠 일괄 정리를 하지 않는다. #183에서 새 정책 검증 자체는 PASS였으나 공용 실험 데이터를 건드려 뒤이은 브라우저 회귀가 실패했다. 전용 합성 계정으로 시험 데이터를 분리했다. [#183](https://github.com/3254lee-coder/gamelog/actions/runs/46834676755) · [재검증 실행 목록](https://github.com/3254lee-coder/gamelog/actions/workflows/withdrawal-integration.yml?query=branch%3Adev%2Fweb-readiness) |
+| 격리 OTP 브라우저 | #182 성공. 재설정·회원가입 화면과 합성 링크 동선은 사용자 감독감찰에서 합격했다. [CI #182](https://github.com/3254lee-coder/gamelog/actions/runs/46833213005) |
+| 관리형 비밀번호 재설정 OTP | **합격.** 사용자가 최신 개발 Preview에서 8자리 메일 수신, 재설정 화면 자동 이동, OTP 인증, 새 비밀번호 설정과 재로그인에 성공했다. 같은 합격 경로의 재시험은 생략했다. |
+| 관리형 가입 OTP | **실증 미완료.** 격리 CI OTP PASS와 구분한다. 관리형 격리 프로젝트의 전용 수신함·신규 합성 주소로 가입, 코드 수신·제출, 로그인까지 한 번 확인하면 종결할 수 있다. 메시지나 코드 원문은 증거로 보관하지 않는다. |
+| 관리형 Storage·권한 | 개발 Preview의 공개 커뮤니티 읽기 및 이미지 서명 요청이 격리 프로젝트에서 HTTP 200이었다. 관리형 격리 catalog의 두 앱 버킷 비공개 설정, owner_id 바인딩 정책, 탈퇴 RPC의 service_role 전용 실행 권한을 확인했다. 관리형 회원 세션 소유자/타인 A·B 업로드·서명·차단·삭제 허용/거부는 미검증이다. 실기기 및 외부 수신 환경 확대 또한 별도다. |
+| 운영 호환성 | 기존 운영 catalog와 트리거 원문을 재사용했다. reviews의 FK cascade는 제공 자료에서 확인했다. 격리 관리형 PostgreSQL은 17.12, 제공된 운영 관리 메타데이터는 17.11 계열이다. 운영 이력 과거 조회 0건은 미적용 증거가 아니다. 현재 적용 이력, 014의 운영 차이, 기존 객체 소유권은 미검증이다. |
+
+### 첫 승인 요청 — 운영 읽기 전용 대조 1회
+
+- 운영 프로젝트 ref와 데이터베이스를 승인자와 대조한다. 이미 제공된 catalog와 함수 본문은 재사용한다. `BEGIN READ ONLY`와 유한한 statement timeout으로 `supabase/migration_preflight.sql`의 해당 부분만 실행한다. 현재 서버 버전, migration 이력의 버전·이름, 010~014의 실제 객체 존재·함수 서명 및 권한·trigger/RLS/FK·두 저장소 버킷 설정만 반환한다. 적용 버전이 비어 있으면 수동 SQL 이력과 실제 객체를 대조한 뒤 판정한다.
+- `tortoise-post-images`, `tortoise-growth-photos`만 대상으로 owner_id 누락, prefix 불일치, 앱 참조 없음, 중복 참조, 게시글·성장기록 작성자 불일치의 **버킷별 합계**를 얻는다. 객체 이름·경로·회원 ID·이메일·본문·바이트는 결과에서 제외한다. legacy owner와 owner_id의 값 존재/형식 차이도 집계로만 확인한다. 대상 불일치·권한 오류·시간 초과 때는 중단한다.
+- 이 승인은 운영 쓰기·migration 적용·Storage 파일 열람/삭제·실제 회원 시험·백업 반출 권한을 포함하지 않는다. 불일치는 개별 판단 대상으로 남긴다. 지원되는 Storage API와 검증된 백업을 마련한 뒤 별도 승인으로 해결한다. [Storage 소유권](https://supabase.com/docs/guides/storage/security/ownership) · [Storage 스키마](https://supabase.com/docs/guides/storage/schema/design)
+
+### 무료 백업·Witness 판정
+
+| 항목 | 확인과 승인 조건 |
+|---|---|
+| Windows 백업 | **추가 구독 없이 구성 가능한 방식. 이 PC의 실제 운용 준비는 미확정.** Windows Pro, 실행 중인 Task Scheduler와 두 NTFS 고정 볼륨을 확인했다. 현재 계정은 BitLocker 상태 조회가 거부됐고 PostgreSQL 17 클라이언트가 PATH에서 확인되지 않았다. 예약 등록 스크립트 파일 실행은 Windows PowerShell 정책의 적용을 받았다. 보안 설정은 변경하지 않았다. 전용 Windows 계정으로 승인된 스크립트 실행, 완전 암호화와 복구 키 분리, 프로세스 권한, 로그인/절전/누락 시 실행, 용량 및 합성 복구를 실증해야 한다. 현재 예약 스크립트는 제한 권한의 **대화형 로그인** 주체를 사용한다. 로그아웃 상태 자동 실행은 확인되지 않았다. [BitLocker](https://learn.microsoft.com/en-us/windows/security/operating-system-security/data-protection/bitlocker/) · [Task Scheduler](https://learn.microsoft.com/en-us/windows/win32/taskschd/principal-logontype) · [PowerShell 정책](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies) |
+| 독립 Witness | **운영용 무료 저장소 미확정.** 이미 보유한 별도 관리자·복구 경계의 NAS/다른 호스트에 저장 비용을 추가하지 않는 방식은 가능하다. 현 코드는 일반 파일 경로, 별도 장치 판별, 쓰기와 fsync, 원장·head·백업 루트와 다른 장치 및 롤백 탐지를 요구한다. 연결이 끊겨도 작업이 진행된다고 간주하지 않는다. 같은 PC의 다른 폴더나 드라이브 문자만으로 독립성을 입증할 수 없다. 운영자가 지정한 저장 위치에서 ACL·독립 복구·동시 롤백 거부·연결 장애 fail-closed를 합성 원장으로 먼저 증명한다. |
+| 오프사이트 및 복원 | 기보유 암호화 별도 매체/저장소 사용은 비용 추가가 없을 수 있다. 승인된 위치·회수 절차·용량·실제 복구 시험이 없어 아직 확정할 수 없다. Free에는 자동 DB 백업이 없고 DB dump 외 Auth·Storage 별도 백업이 필요하다. 현재 개발 목표는 주 1회이며 최대 30일은 보유 검토안이다. 기존 공개 문구의 일일 목표는 운영 정책 승인과 함께 정합화한다. 실제 RPO/RTO·파기·세션/비밀번호 복구의 실증 상태를 별도로 유지한다. [Supabase Free 백업](https://supabase.com/kb/faqs/platform/free-plan-backups) · [복구 지침](https://supabase.com/docs/guides/platform/backups) · [CISA 오프라인 암호화 백업](https://www.cisa.gov/sites/default/files/2025-03/StopRansomware-Guide%20508.pdf#page=5) |
+
+### 승인 묶음과 실행 순서
+
+1. **읽기 전용 점검 승인** — 위 두 집계/메타데이터 조회의 담당자와 운영 프로젝트를 승인한다. 불일치 대책을 격리에서 검증한 뒤 진행한다.
+2. **격리 실증 조건 지정** — 신규 가입용 테스트 수신함과 합성 A/B 테스트 계정, 운영과 분리된 관리형 대상, 작업 후 시험 데이터 정리 담당자를 지정한다. 승인된 운영자 시험계정이나 운영 회원을 사용하지 않는다.
+3. **장비·보유·책임 승인** — Windows 실행 계정, 암호화 볼륨과 별도 Witness/오프사이트 담당자, 원장 HMAC 및 복구 키 관리자·대체자, 주기·보유·파기·실패 알림·RPO/RTO, 탈퇴 오접수와 재처리 기한, 복구 후 비밀번호 재설정, 기존 회원 고지·재동의 및 수탁·국외 이전 검토 책임을 확정한다. 무료 운영 목적도 확인한다. Vercel Hobby는 개인·비상업 사용 조건이 있다. [Vercel Hobby 이용 조건](https://vercel.com/legal/terms#4-hobby-plan)
+4. **운영 데이터 백업과 복구 승인** — 데이터 범위·저장소·반출 여부를 별도로 승인한다. 생성·해시·격리 복구와 탈퇴 재적용을 입증한 뒤 migration을 판단한다. 승인되지 않은 저장소에 데이터를 복사하지 않는다.
+5. **실행 승인 분리** — 운영 migration, main 병합, Production 배포, 운영 데이터 삭제 또는 자동 탈퇴 활성화는 각각 명시 승인 후 진행한다. 먼저 운영자 승인형을 검토한다. witness/백업 미확정, 예상하지 못한 Storage 소유권, 격리 재검증 실패 시 중단한다. 애플리케이션 롤백으로 삭제한 Storage/Auth/DB 원문이 복구되지 않으므로 데이터 복구는 검증된 snapshot과 탈퇴 재적용 절차를 따른다.
+
+이 작업에서 운영 DB·Auth·Storage, main, 운영 배포 및 자동 탈퇴 설정은 변경하지 않았다.
+
 ## 사용자 확정 정책
 
 - 탈퇴 시 해당 회원의 GAMELOG `reviews`도 Auth 외래 키의 cascade로 삭제한다.

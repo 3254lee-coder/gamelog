@@ -411,19 +411,39 @@ assert.ok((await admin.storage.from(gallery).download(A.id+"/post.png")).error);
 assert.ok((await admin.storage.from(diary).download(A.id+"/growth.png")).error);
 console.log("PASS: real Auth admin deletion, B reply/photo preservation, tombstones, GAMELOG review cascade, personal cleanup and retry.");
 
-// A placeholder must disappear when the last other member in its thread withdraws.
-const oldPlaceholder = ok(await admin.from("tortoise_comments").insert({
-  post_id: cPost.id, author_id: null, nickname: "탈퇴한 회원", content: "탈퇴한 회원의 댓글입니다.",
+// Use separate members so later browser and restore checks retain their fixtures.
+const firstWithdrawal = await member("fixture-successive-first");
+const lastWithdrawal = await member("fixture-successive-last");
+const successivePost = ok(await firstWithdrawal.client.from("tortoise_posts").insert({
+  author_id: firstWithdrawal.id, title: "Successive withdrawals", content: "Original text",
 }).select().single());
-ok(await B.client.from("tortoise_comments").insert({
-  post_id: cPost.id, parent_id: oldPlaceholder.id, author_id: B.id, nickname: "회원 B", content: "B second reply",
+const successiveParent = ok(await firstWithdrawal.client.from("tortoise_comments").insert({
+  post_id: successivePost.id, author_id: firstWithdrawal.id, nickname: "첫 회원", content: "First original",
+}).select().single());
+const lastReply = ok(await lastWithdrawal.client.from("tortoise_comments").insert({
+  post_id: successivePost.id, parent_id: successiveParent.id, author_id: lastWithdrawal.id,
+  nickname: "마지막 회원", content: "Last reply",
+}).select().single());
+const parentOnSurvivingPost = ok(await firstWithdrawal.client.from("tortoise_comments").insert({
+  post_id: cPost.id, author_id: firstWithdrawal.id, nickname: "첫 회원", content: "Other thread original",
+}).select().single());
+ok(await lastWithdrawal.client.from("tortoise_comments").insert({
+  post_id: cPost.id, parent_id: parentOnSurvivingPost.id, author_id: lastWithdrawal.id,
+  nickname: "마지막 회원", content: "Other thread reply",
 }));
 const survivingComment = ok(await C.client.from("tortoise_comments").insert({
   post_id: cPost.id, author_id: C.id, nickname: "회원 C", content: "C remains",
 }).select().single());
-ok(await admin.from("lt_withdrawals").insert({owner_id: B.id}));
-ok(await admin.rpc("lt_prepare_withdrawal", {member: B.id}));
-assert.deepEqual(ok(await admin.from("tortoise_posts").select("id").eq("id", post.id)), []);
+
+ok(await admin.from("lt_withdrawals").insert({owner_id: firstWithdrawal.id}));
+ok(await admin.rpc("lt_prepare_withdrawal", {member: firstWithdrawal.id}));
+assert.equal(ok(await admin.from("tortoise_posts").select("author_id").eq("id", successivePost.id).single()).author_id, null);
+assert.deepEqual(ok(await admin.from("tortoise_comments").select().eq("id", lastReply.id).single()), lastReply);
+assert.equal(ok(await admin.from("tortoise_comments").select("author_id").eq("id", parentOnSurvivingPost.id).single()).author_id, null);
+
+ok(await admin.from("lt_withdrawals").insert({owner_id: lastWithdrawal.id}));
+ok(await admin.rpc("lt_prepare_withdrawal", {member: lastWithdrawal.id}));
+assert.deepEqual(ok(await admin.from("tortoise_posts").select("id").eq("id", successivePost.id)), []);
 assert.deepEqual(ok(await admin.from("tortoise_comments").select().eq("post_id", cPost.id)), [survivingComment]);
 assert.deepEqual(ok(await admin.from("tortoise_posts").select().eq("id", cPost.id).single()), cPost);
 console.log("PASS: sequential withdrawals prune obsolete anonymized posts and comments while preserving unrelated content.");
