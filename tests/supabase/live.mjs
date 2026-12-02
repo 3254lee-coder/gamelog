@@ -24,13 +24,21 @@ async function member(label) {
 const A=await member("fixture-a"), B=await member("fixture-b");
 for(const bucket of ["tortoise-growth-photos","tortoise-post-images"]) {
   const current=await admin.storage.getBucket(bucket);
-  if(current.error) ok(await admin.storage.createBucket(bucket));
+  if(current.error) ok(await admin.storage.createBucket(bucket,{public:false,fileSizeLimit:5242880,allowedMimeTypes:["image/jpeg","image/png","image/webp"]}));
+  else if(bucket==="tortoise-growth-photos") {
+    assert.equal(current.data.public,false,"growth photos must remain private");
+    assert.equal(current.data.file_size_limit,5242880);
+    assert.deepEqual(current.data.allowed_mime_types,["image/jpeg","image/png","image/webp"]);
+  }
   else if(bucket==="tortoise-post-images") assert.equal(current.data.public,false);
 }
 function upload(m,bucket,name){return m.client.storage.from(bucket).upload(m.id+"/"+name,new Uint8Array([1,2,3]),{contentType:"image/png"})}
 const gallery="tortoise-post-images",diary="tortoise-growth-photos";
 const guest=createClient(url,process.env.ANON_KEY,options);
 ok(await upload(A,gallery,"post.png"));ok(await upload(A,diary,"growth.png"));ok(await upload(B,gallery,"keep.png"));ok(await upload(A,gallery,"unlinked.png"));ok(await upload(B,gallery,"unlinked.png"));
+assert.ok((await B.client.storage.from(diary).download(A.id+"/growth.png")).error,"another member cannot download a private growth photo by guessing its path");
+assert.ok((await B.client.storage.from(diary).upload(A.id+"/forged.png",new Uint8Array([4,5,6]),{contentType:"image/png"})).error,"another member cannot upload into the owner's growth-photo folder");
+assert.ok((await B.client.storage.from(diary).remove([A.id+"/growth.png"])).error,"another member cannot delete the owner's growth photo");
 const post=ok(await A.client.from("tortoise_posts").insert({author_id:A.id,title:"A original",content:"A private text",image_paths:[A.id+"/post.png"]}).select().single());
 const bPost=ok(await B.client.from("tortoise_posts").insert({author_id:B.id,title:"B original",content:"B post remains",image_paths:[B.id+"/keep.png"]}).select().single());
 const homeLatest=ok(await guest.rpc("browse_tortoise_posts",{
@@ -48,6 +56,24 @@ assert.notEqual((await fetch(publicPostUrl)).status,200,"private bucket rejects 
 assert.ok((await guest.storage.from(gallery).createSignedUrl(A.id+"/unlinked.png",60)).error,"unlinked uploads cannot receive an anonymous signed URL");
 ok(await A.client.from("tortoise_posts").update({image_paths:[A.id+"/post.png",B.id+"/unlinked.png"]}).eq("id",post.id));
 assert.ok((await guest.storage.from(gallery).createSignedUrl(B.id+"/unlinked.png",60)).error,"a post cannot expose another member's unlinked upload by forging its path");
+const legacy=await member("fixture-legacy-owner-missing");
+const legacyPhotoPath=legacy.id+"/legacy-owner-missing.png";
+ok(await admin.storage.from(gallery).upload(legacyPhotoPath,new Uint8Array([7,8,9]),{contentType:"image/png"}));
+assert.equal(ok(await admin.rpc("lt_test_set_storage_owner_id",{
+  target_bucket:gallery,target_name:legacyPhotoPath,target_owner:null
+})),1,"the loopback fixture must create one synthetic legacy object with missing owner metadata");
+ok(await admin.from("lt_withdrawals").insert({owner_id:legacy.id}));
+ok(await admin.rpc("lt_prepare_withdrawal",{member:legacy.id}));
+const legacyInventory=await admin.rpc("lt_withdrawal_photos",{member:legacy.id});
+assert.match(legacyInventory.error?.message??"",/photo ownership needs review/,
+  "missing owner_id must stop withdrawal before the worker can delete the legacy photo");
+assert.equal(ok(await admin.auth.admin.getUserById(legacy.id)).user.id,legacy.id,
+  "an unresolved legacy photo must not delete its member account");
+assert.ok((await admin.storage.from(gallery).download(legacyPhotoPath)).data,
+  "an unresolved legacy photo must remain untouched");
+ok(await admin.storage.from(gallery).remove([legacyPhotoPath]));
+ok(await admin.auth.admin.deleteUser(legacy.id));
+console.log("PASS: missing legacy Storage owner_id fails closed and preserves the account/photo until API cleanup");
 ok(await admin.from("reviews").insert({user_id:A.id,game_id:"withdrawal-probe",score:8,title:"합성 GAMELOG 리뷰",body:"회원 탈퇴 연쇄 삭제 검증용 합성 리뷰"}));
 const standaloneComment=ok(await admin.from("tortoise_comments").insert({author_id:A.id,post_id:bPost.id,nickname:"회원 A",content:"탈퇴 시 삭제되어야 하는 단독 댓글"}).select().single());
 assert.equal(ok(await A.client.rpc("increment_tortoise_post_view",{target_post_id:bPost.id})),1);

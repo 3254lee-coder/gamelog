@@ -23,6 +23,7 @@ if ((Test-Path $logPath) -and (Get-Item $logPath).Length -gt 5MB) {
 function Write-Status([string]$Message) {
   Add-Content -LiteralPath $logPath -Value "$(Get-Date -Format o) $Message" -Encoding utf8
 }
+. (Join-Path $PSScriptRoot 'backup-task-marker.ps1')
 function Convert-SecureToText([Security.SecureString]$Value) {
   $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Value)
   try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) }
@@ -53,12 +54,8 @@ $hasLock = $false
 try {
   $hasLock = $mutex.WaitOne(0)
   if (-not $hasLock) { Write-Status 'SKIPPED duplicate run; another backup task owns the lock.'; exit 0 }
-  if (Test-Path $lastRunPath) {
-    try {
-      $last = Get-Content $lastRunPath -Raw | ConvertFrom-Json
-      if ($last.lastSuccess -and ((Get-Date) - [DateTime]$last.lastSuccess).TotalHours -gt $OverdueAfterHours) { Write-Status "WARNING scheduled weekly backup is overdue by more than $OverdueAfterHours hours." }
-    } catch { Write-Status 'WARNING last-run marker could not be read.' }
-  }
+  $markerWarning = Get-BackupMarkerWarning -Path $lastRunPath -Now (Get-Date) -OverdueAfterHours $OverdueAfterHours
+  if ($markerWarning) { Write-Status $markerWarning }
   if (-not (Test-Path -LiteralPath $CredentialPath -PathType Leaf)) { throw 'Encrypted credential file is missing.' }
   $resolvedBackupRoot = [IO.Path]::GetFullPath($BackupRoot)
   if ([IO.Path]::GetFileName($resolvedBackupRoot.TrimEnd('\')) -notin @('LIKE-TURTLE-backup','LIKE-TURTLE-backups')) { throw 'BackupRoot must be a dedicated LIKE-TURTLE-backup(s) directory.' }

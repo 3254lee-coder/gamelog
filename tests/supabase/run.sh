@@ -7,6 +7,7 @@ supabase init >/dev/null
 web_pid=""
 restore_workdir=""
 full_restore_workdir=""
+witness_workdir=""
 cleanup() {
   if [[ -n "$web_pid" ]]; then kill "$web_pid" 2>/dev/null || true; fi
   (cd "$workdir" && supabase stop --no-backup >/dev/null 2>&1) || true
@@ -16,6 +17,7 @@ cleanup() {
   if [[ -n "$full_restore_workdir" ]]; then
     (cd "$full_restore_workdir" && supabase stop --no-backup >/dev/null 2>&1) || true
   fi
+  if [[ -n "$witness_workdir" ]]; then rm -rf "$witness_workdir"; fi
 }
 trap cleanup EXIT
 docker network create -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 withdrawal-local >/dev/null
@@ -31,10 +33,19 @@ export TEST_ADMIN_ID="$(node -e 'process.stdout.write(require("node:crypto").ran
 export WITHDRAWAL_TOMBSTONE_KEY="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64"))')"
 export WITHDRAWAL_TOMBSTONE_PATH="$workdir/withdrawal-tombstones.jsonl"
 export WITHDRAWAL_TOMBSTONE_HEAD_PATH="$workdir/withdrawal-tombstones.head.json"
+if [[ -d /dev/shm && -w /dev/shm ]]; then
+  witness_workdir="$(mktemp -d /dev/shm/lt-witness.XXXXXX)"
+else
+  echo "independent witness test requires a separate writable device mounted at /dev/shm" >&2
+  exit 1
+fi
+export WITHDRAWAL_TOMBSTONE_WITNESS_PATH="$witness_workdir/withdrawal-tombstones.witness.jsonl"
 export WITHDRAWAL_TOMBSTONE_SCOPE="abcdefghijklmnopqrst"
+export LT_WITNESS_TEST_ROOT=/dev/shm
 export WITHDRAWAL_REPLAY_FIXTURE="$workdir/withdrawal-replay-fixture.json"
 
 psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$root/tests/supabase/fixture.sql"
+psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "DO \$check\$ DECLARE failure_rpc oid:=to_regprocedure('public.lt_test_fail_photo_delete()'); owner_helper oid:=to_regprocedure('public.lt_test_set_storage_owner_id(text,text,text)'); BEGIN IF has_function_privilege('anon',failure_rpc,'execute') OR has_function_privilege('authenticated',failure_rpc,'execute') THEN RAISE EXCEPTION 'failure-injection trigger function must not be callable by application roles'; END IF; IF has_function_privilege('anon',owner_helper,'execute') OR has_function_privilege('authenticated',owner_helper,'execute') OR NOT has_function_privilege('service_role',owner_helper,'execute') THEN RAISE EXCEPTION 'legacy owner metadata helper has an invalid grant'; END IF; END \$check\$;"
 apply_test_migrations() {
   for file in "$root"/supabase/migrations/*.sql; do
     if [[ "$(basename "$file")" == "001_moderation.sql" ]]; then
@@ -62,7 +73,8 @@ sleep 2
 # Compile the same browser configuration used by the application, with this stack's public key.
 (cd "$root" && NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" NEXT_PUBLIC_MEMBER_SAFETY=true NEXT_PUBLIC_TURTLE_ADMIN_UID="$TEST_ADMIN_ID" pnpm build && pnpm exec tsc --noEmit)
 mkdir -p "$workdir/ops-backup"
-(cd "$root" && export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_TURTLE_ADMIN_UID="$TEST_ADMIN_ID" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" WITHDRAWAL_TOMBSTONE_PATH="$WITHDRAWAL_TOMBSTONE_PATH" WITHDRAWAL_TOMBSTONE_HEAD_PATH="$WITHDRAWAL_TOMBSTONE_HEAD_PATH" WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" WITHDRAWAL_TOMBSTONE_SCOPE="$WITHDRAWAL_TOMBSTONE_SCOPE" BACKUP_ROOT="$workdir/ops-backup" WITHDRAWAL_PROCESSING_ENABLED=true && exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3218) >"$workdir/web.log" 2>&1 &
+WITHDRAWAL_TOMBSTONE_PATH="$WITHDRAWAL_TOMBSTONE_PATH" WITHDRAWAL_TOMBSTONE_HEAD_PATH="$WITHDRAWAL_TOMBSTONE_HEAD_PATH" WITHDRAWAL_TOMBSTONE_WITNESS_PATH="$WITHDRAWAL_TOMBSTONE_WITNESS_PATH" WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" WITHDRAWAL_TOMBSTONE_SCOPE="$WITHDRAWAL_TOMBSTONE_SCOPE" BACKUP_ROOT="$workdir/ops-backup" node "$root/tests/supabase/initialize-withdrawal-fixture.mjs"
+(cd "$root" && export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_TURTLE_ADMIN_UID="$TEST_ADMIN_ID" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" WITHDRAWAL_TOMBSTONE_PATH="$WITHDRAWAL_TOMBSTONE_PATH" WITHDRAWAL_TOMBSTONE_HEAD_PATH="$WITHDRAWAL_TOMBSTONE_HEAD_PATH" WITHDRAWAL_TOMBSTONE_WITNESS_PATH="$WITHDRAWAL_TOMBSTONE_WITNESS_PATH" WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" WITHDRAWAL_TOMBSTONE_SCOPE="$WITHDRAWAL_TOMBSTONE_SCOPE" BACKUP_ROOT="$workdir/ops-backup" WITHDRAWAL_PROCESSING_ENABLED=true && exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3218) >"$workdir/web.log" 2>&1 &
 web_pid=$!
 for attempt in {1..40}; do
   if curl -fsS http://127.0.0.1:3218/login -o /dev/null; then break; fi
@@ -143,7 +155,7 @@ full_restore_workdir="$(mktemp -d)"
   cp -a "$backup_dir" "$workdir/corrupt-snapshot"
   printf 'corrupt' >> "$workdir/corrupt-snapshot/auth-users.json"
   if SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
-    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$workdir/corrupt-snapshot" --withdrawal-ledger "$WITHDRAWAL_TOMBSTONE_PATH" --withdrawal-head "$WITHDRAWAL_TOMBSTONE_HEAD_PATH" --backup-root "$workdir/ops-backup" >"$workdir/corrupt-restore.log" 2>&1; then
+    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$workdir/corrupt-snapshot" --withdrawal-ledger "$WITHDRAWAL_TOMBSTONE_PATH" --withdrawal-head "$WITHDRAWAL_TOMBSTONE_HEAD_PATH" --withdrawal-witness "$WITHDRAWAL_TOMBSTONE_WITNESS_PATH" --backup-root "$workdir/ops-backup" >"$workdir/corrupt-restore.log" 2>&1; then
     echo "corrupt backup was accepted" >&2
     exit 1
   fi
@@ -152,6 +164,6 @@ full_restore_workdir="$(mktemp -d)"
   [[ "$untouched_users" == "0" ]]
   echo "PASS: damaged full snapshot was rejected before the isolated target changed"
   SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
-    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir" --withdrawal-ledger "$WITHDRAWAL_TOMBSTONE_PATH" --withdrawal-head "$WITHDRAWAL_TOMBSTONE_HEAD_PATH" --backup-root "$workdir/ops-backup"
+    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir" --withdrawal-ledger "$WITHDRAWAL_TOMBSTONE_PATH" --withdrawal-head "$WITHDRAWAL_TOMBSTONE_HEAD_PATH" --withdrawal-witness "$WITHDRAWAL_TOMBSTONE_WITNESS_PATH" --backup-root "$workdir/ops-backup"
   supabase stop --no-backup >/dev/null
 )

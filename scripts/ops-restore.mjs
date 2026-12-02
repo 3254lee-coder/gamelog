@@ -7,7 +7,7 @@ import { access, lstat, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { processVerifiedWithdrawal } from "../lib/withdrawal-runner.mjs";
-import { assertLedgerOutsideRoot, assertLedgerOutsideSnapshot, parseLedgerKey, readTombstoneLedger } from "../lib/withdrawal-tombstones.mjs";
+import { assertLedgerOutsideRoot, assertLedgerOutsideSnapshot, assertWitnessIndependent, assertWitnessMatchesLedger, parseLedgerKey, readTombstoneLedger } from "../lib/withdrawal-tombstones.mjs";
 
 const args = process.argv.slice(2);
 const startedMs = Date.now();
@@ -17,6 +17,7 @@ const fail = (condition, message) => assert.ok(condition, message);
 const snapshotArg = value("--snapshot");
 const ledgerArg = value("--withdrawal-ledger");
 const headArg = value("--withdrawal-head");
+const witnessArg = value("--withdrawal-witness");
 const backupRootArg = value("--backup-root");
 const apiUrl = process.env.SUPABASE_URL;
 const databaseUrl = process.env.SUPABASE_DB_URL;
@@ -28,7 +29,7 @@ const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const dockerClient = process.env.LT_RESTORE_DOCKER_CLIENT === "true";
 
 fail(flag("--execute") && flag("--allow-loopback-test"), "restore requires --execute --allow-loopback-test");
-fail(snapshotArg && ledgerArg && backupRootArg && apiUrl && databaseUrl && serviceKey && anonKey && ledgerKeyText, "snapshot, independent withdrawal ledger, backup root and local Supabase credentials are required");
+fail(snapshotArg && ledgerArg && headArg && witnessArg && backupRootArg && apiUrl && databaseUrl && serviceKey && anonKey && ledgerKeyText, "snapshot, independent withdrawal ledger, checkpoint, witness, backup root and local Supabase credentials are required");
 const api = new URL(apiUrl);
 const db = new URL(databaseUrl);
 fail(loopback.has(api.hostname) && loopback.has(db.hostname), "restore is restricted to a loopback Supabase project");
@@ -38,9 +39,12 @@ fail(directoryInfo.isDirectory() && !directoryInfo.isSymbolicLink(), "snapshot m
 const ledgerPath = await assertLedgerOutsideSnapshot(ledgerArg, snapshotDir);
 fail(headArg, "independent withdrawal head anchor is required");
 const headPath = await assertLedgerOutsideSnapshot(headArg, snapshotDir);
-fail(headPath !== ledgerPath, "withdrawal ledger and head anchor must be separate files");
+const witnessPath = await assertLedgerOutsideSnapshot(witnessArg, snapshotDir);
+fail(headPath !== ledgerPath && witnessPath !== ledgerPath && witnessPath !== headPath, "withdrawal ledger, head anchor, and witness must be separate files");
 await assertLedgerOutsideRoot(ledgerPath, backupRootArg);
 await assertLedgerOutsideRoot(headPath, backupRootArg);
+await assertLedgerOutsideRoot(witnessPath, backupRootArg);
+await assertWitnessIndependent(witnessPath, ledgerPath, headPath, backupRootArg);
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const safeRelative = (relative) => {
   fail(typeof relative === "string" && relative.length > 0 && !relative.startsWith("/") && !relative.includes("\\"), "unsafe manifest path");
@@ -66,6 +70,7 @@ const assertNoSymlinkComponents = async (filePath) => {
 const manifest = JSON.parse(await readFile(path.join(snapshotDir, "manifest.json"), "utf8"));
 fail(manifest.format === "like-turtle-backup-v1" && Array.isArray(manifest.files), "unsupported or malformed snapshot manifest");
 const ledger = await readTombstoneLedger(ledgerPath, parseLedgerKey(ledgerKeyText), manifest.projectRef, headPath);
+await assertWitnessMatchesLedger(witnessPath, ledger, parseLedgerKey(ledgerKeyText), manifest.projectRef);
 fail(manifest.files.length > 0 && new Set(manifest.files.map((file) => file.path)).size === manifest.files.length, "empty or duplicate snapshot file list");
 const verifiedFiles = new Map();
 for (const entry of manifest.files) {

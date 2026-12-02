@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { processVerifiedWithdrawal } from "@/lib/withdrawal-runner.mjs";
-import { appendWithdrawalTombstone, assertLedgerOutsideRoot, parseLedgerKey } from "@/lib/withdrawal-tombstones.mjs";
+import { appendWithdrawalTombstone, assertLedgerOutsideRoot, assertWitnessIndependent, parseLedgerKey } from "@/lib/withdrawal-tombstones.mjs";
 
 export async function POST(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -19,20 +19,23 @@ export async function POST(request: Request) {
   if (error || !data.user) return new Response(null, { status: 401 });
   const ledgerPath = process.env.WITHDRAWAL_TOMBSTONE_PATH;
   const headPath = process.env.WITHDRAWAL_TOMBSTONE_HEAD_PATH;
+  const witnessPath = process.env.WITHDRAWAL_TOMBSTONE_WITNESS_PATH;
   const ledgerKeyText = process.env.WITHDRAWAL_TOMBSTONE_KEY;
   const ledgerScope = process.env.WITHDRAWAL_TOMBSTONE_SCOPE;
   const backupRoot = process.env.BACKUP_ROOT;
   // Serverless instance filesystems are ephemeral and cannot be the independent
   // durable ledger required before an irreversible account deletion.
-  if (process.env.VERCEL === "1" || !ledgerPath || !headPath || !ledgerKeyText || !ledgerScope || !backupRoot) {
+  if (process.env.VERCEL === "1" || !ledgerPath || !headPath || !witnessPath || !ledgerKeyText || !ledgerScope || !backupRoot) {
     return Response.json({ status: "pending-review" }, { status: 503 });
   }
   try {
     const ledgerKey = parseLedgerKey(ledgerKeyText);
     await assertLedgerOutsideRoot(ledgerPath, backupRoot);
     await assertLedgerOutsideRoot(headPath, backupRoot);
+    await assertLedgerOutsideRoot(witnessPath, backupRoot);
+    await assertWitnessIndependent(witnessPath, ledgerPath, headPath, backupRoot);
     const done = await processVerifiedWithdrawal(db, data.user.id, 3, async () => {
-      await appendWithdrawalTombstone(ledgerPath, data.user.id, ledgerKey, ledgerScope, headPath);
+      await appendWithdrawalTombstone(ledgerPath, data.user.id, ledgerKey, ledgerScope, headPath, new Date().toISOString(), witnessPath);
     });
     return Response.json(
       { status: done ? "complete" : "queued" },

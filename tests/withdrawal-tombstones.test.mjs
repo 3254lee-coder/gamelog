@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { appendWithdrawalTombstone, assertLedgerOutsideSnapshot, parseLedgerKey, readTombstoneLedger } from "../lib/withdrawal-tombstones.mjs";
+import { appendWithdrawalTombstone, assertLedgerOutsideSnapshot, assertWitnessIndependent, assertWitnessMatchesLedger, initializeTombstoneLedger, initializeWithdrawalWitness, parseLedgerKey, readTombstoneLedger, readWithdrawalWitness } from "../lib/withdrawal-tombstones.mjs";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -53,5 +53,66 @@ test("restore requires the ledger and head checkpoint outside the snapshot tree"
     await assert.rejects(assertLedgerOutsideSnapshot(inside, snapshot), /outside the backup snapshot/);
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("restore blocks a missing, lagging, or mismatched independent witness", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "lt-witness-restore-"));
+  const ledgerPath = path.join(root, "ledger", "withdrawals.jsonl");
+  const headPath = path.join(root, "ledger", "head.json");
+  const witnessPath = path.join(root, "witness", "witness.jsonl");
+  const backupRoot = path.join(root, "backup");
+  await Promise.all([mkdir(path.dirname(ledgerPath)), mkdir(path.dirname(witnessPath)), mkdir(backupRoot)]);
+  try {
+    const key = parseLedgerKey(Buffer.alloc(32, 4).toString("base64"));
+    await initializeTombstoneLedger(ledgerPath, key, SCOPE, headPath,
+      new Date(Date.now() - 60_000).toISOString());
+    await initializeWithdrawalWitness(witnessPath, ledgerPath, key, SCOPE, headPath);
+    await appendWithdrawalTombstone(ledgerPath, A, key, SCOPE, headPath,
+      new Date(Date.now() + 1_000).toISOString());
+    const ledger = await readTombstoneLedger(ledgerPath, key, SCOPE, headPath);
+    await assert.rejects(assertWitnessMatchesLedger(path.join(root, "missing", "witness.jsonl"), ledger, key, SCOPE), /ENOENT/);
+    await assert.rejects(assertWitnessMatchesLedger(witnessPath, ledger, key, SCOPE), /exactly match/);
+    assert.equal((await readWithdrawalWitness(witnessPath, key, SCOPE)).entries.length, 1);
+
+    const alternateLedgerPath = path.join(root, "alternate", "withdrawals.jsonl");
+    const alternateHeadPath = path.join(root, "alternate", "head.json");
+    await mkdir(path.dirname(alternateLedgerPath));
+    await initializeTombstoneLedger(alternateLedgerPath, key, SCOPE, alternateHeadPath,
+      new Date(Date.now() + 30_000).toISOString());
+    const alternateLedger = await readTombstoneLedger(alternateLedgerPath, key, SCOPE, alternateHeadPath);
+    await assert.rejects(assertWitnessMatchesLedger(witnessPath, alternateLedger, key, SCOPE), /does not match/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("witness placement must be outside backup storage and on a separate device", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "lt-witness-device-"));
+  const ledgerPath = path.join(root, "local", "withdrawals.jsonl");
+  const headPath = path.join(root, "local", "head.json");
+  const backupRoot = path.join(root, "backup");
+  const sameDeviceWitness = path.join(root, "witness", "witness.jsonl");
+  await Promise.all([mkdir(path.dirname(ledgerPath)), mkdir(path.dirname(sameDeviceWitness)), mkdir(backupRoot)]);
+  try {
+    await assert.rejects(assertWitnessIndependent(sameDeviceWitness, ledgerPath, headPath, backupRoot), /separate storage device/);
+    if (process.platform !== "linux" || !process.env.LT_WITNESS_TEST_ROOT) {
+      t.skip("cross-device placement is exercised by the Ubuntu integration job using /dev/shm");
+      return;
+    }
+    const externalRoot = await mkdtemp(path.join(process.env.LT_WITNESS_TEST_ROOT, "lt-witness-")).catch(() => null);
+    if (!externalRoot) {
+      t.skip("a second writable storage device is unavailable in this environment");
+      return;
+    }
+    try {
+      const externalWitness = path.join(externalRoot, "witness.jsonl");
+      await writeFile(externalWitness, "synthetic");
+      await assertWitnessIndependent(externalWitness, ledgerPath, headPath, backupRoot);
+    } finally {
+      await rm(externalRoot, { recursive: true, force: true });
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });

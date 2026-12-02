@@ -1,6 +1,36 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { processVerifiedWithdrawal } from "../lib/withdrawal-runner.mjs";
+import {
+  appendWithdrawalTombstone,
+  initializeTombstoneLedger,
+  initializeWithdrawalWitness,
+  parseLedgerKey,
+  readTombstoneLedger,
+  readWithdrawalWitness,
+} from "../lib/withdrawal-tombstones.mjs";
+
+const syntheticKey = parseLedgerKey(Buffer.alloc(32, 17).toString("base64"));
+const syntheticScope = "abcdefghijklmnopqrst";
+const memberA = "11111111-1111-4111-8111-111111111111";
+const memberB = "22222222-2222-4222-8222-222222222222";
+const memberC = "33333333-3333-4333-8333-333333333333";
+
+async function fixturePaths() {
+  const root = await mkdtemp(path.join(os.tmpdir(), "lt-independent-witness-"));
+  const local = path.join(root, "local");
+  const external = path.join(root, "witness");
+  await Promise.all([mkdir(local), mkdir(external)]);
+  return {
+    root,
+    ledger: path.join(local, "withdrawals.jsonl"),
+    head: path.join(local, "withdrawals.head.json"),
+    witness: path.join(external, "withdrawals.witness.jsonl"),
+  };
+}
 
 test("Storage failure leaves Auth intact; retry completes only after the inventory is empty", async () => {
   const member = "member";
@@ -46,4 +76,66 @@ test("failure to persist the independent marker prevents Storage and Auth deleti
   await assert.rejects(processVerifiedWithdrawal(db, "member", Infinity, async () => { throw new Error("ledger unavailable"); }), /ledger unavailable/);
   assert.equal(photoListCalled, false);
   assert.equal(authDeleteCalled, false);
+});
+
+test("independent witness detects a joint rollback of the ledger and local head", async () => {
+  const files = await fixturePaths();
+  try {
+    await initializeTombstoneLedger(files.ledger, syntheticKey, syntheticScope, files.head,
+      "2026-12-02T00:00:00.000Z");
+    await initializeWithdrawalWitness(files.witness, files.ledger, syntheticKey, syntheticScope, files.head);
+    const originalLedger = await readFile(files.ledger, "utf8");
+    const originalHead = await readFile(files.head, "utf8");
+
+    await appendWithdrawalTombstone(files.ledger, memberA, syntheticKey, syntheticScope, files.head,
+      "2026-12-02T00:01:00.000Z", files.witness);
+    await appendWithdrawalTombstone(files.ledger, memberB, syntheticKey, syntheticScope, files.head,
+      "2026-12-02T00:02:00.000Z", files.witness);
+    assert.equal((await readWithdrawalWitness(files.witness, syntheticKey, syntheticScope)).entries.length, 3);
+
+    // Simulate restoring both local files to the same valid older checkpoint.
+    await writeFile(files.ledger, originalLedger, "utf8");
+    await writeFile(files.head, originalHead, "utf8");
+    assert.equal((await readTombstoneLedger(files.ledger, syntheticKey, syntheticScope, files.head)).entries.length, 1,
+      "the local ledger and local head alone accept their coordinated rollback");
+
+    await assert.rejects(
+      appendWithdrawalTombstone(files.ledger, memberC, syntheticKey, syntheticScope, files.head,
+        "2026-12-02T00:03:00.000Z", files.witness),
+      /independent witness is ahead/,
+    );
+    assert.equal(await readFile(files.ledger, "utf8"), originalLedger,
+      "a witness mismatch must stop before the local ledger is changed");
+    assert.equal((await readWithdrawalWitness(files.witness, syntheticKey, syntheticScope)).entries.length, 3);
+  } finally {
+    await rm(files.root, { recursive: true, force: true });
+  }
+});
+
+test("a retry catches a witness up after local commit failure and remains idempotent", async () => {
+  const files = await fixturePaths();
+  try {
+    await initializeTombstoneLedger(files.ledger, syntheticKey, syntheticScope, files.head,
+      "2026-12-02T01:00:00.000Z");
+    await initializeWithdrawalWitness(files.witness, files.ledger, syntheticKey, syntheticScope, files.head);
+
+    // Model a crash after the local ledger/head commit but before witness persistence.
+    await appendWithdrawalTombstone(files.ledger, memberA, syntheticKey, syntheticScope, files.head,
+      "2026-12-02T01:01:00.000Z");
+    assert.equal((await readWithdrawalWitness(files.witness, syntheticKey, syntheticScope)).entries.length, 1);
+
+    assert.equal(await appendWithdrawalTombstone(files.ledger, memberA, syntheticKey, syntheticScope, files.head,
+      "2026-12-02T01:02:00.000Z", files.witness), false);
+    assert.equal((await readWithdrawalWitness(files.witness, syntheticKey, syntheticScope)).entries.length, 2,
+      "retry must durably catch the witness up without duplicating the member record");
+    assert.equal((await readTombstoneLedger(files.ledger, syntheticKey, syntheticScope, files.head)).contains(memberA), true);
+
+    await assert.rejects(
+      initializeWithdrawalWitness(files.witness, files.ledger, syntheticKey, syntheticScope, files.head),
+      /fresh genesis ledger/,
+      "witness bootstrap must not be used to bless a non-empty ledger after a missing witness",
+    );
+  } finally {
+    await rm(files.root, { recursive: true, force: true });
+  }
 });

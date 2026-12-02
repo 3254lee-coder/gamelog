@@ -14,13 +14,21 @@
 2. 요청 상태와 오류 범주를 확인한다. 준비 단계가 끝났어도 pending 잠금과 로그아웃은 유지한다.
 3. storage.objects에 SQL DELETE하지 않는다. 제공된 운영 protect_delete 함수는 storage.allow_delete_query가 true가 아닐 때 SQLSTATE 42501로 차단한다. GUC를 설정하는 RPC/SQL 경로는 금지하고 파일은 Storage API로 지운다.
 4. 사용자 UUID, 버킷, 경로 소유권이 다르면 중지하고 수동 확인한다.
-5. 검증된 요청은 별도 승인 후 제한된 서버에서만 처리한다. 서버에 SUPABASE_URL과 SUPABASE_SERVICE_ROLE_KEY가 필요하며, 키는 서버 환경변수로만 둔다.
-   `BACKUP_ROOT`, `WITHDRAWAL_TOMBSTONE_PATH`, `WITHDRAWAL_TOMBSTONE_HEAD_PATH`, `WITHDRAWAL_TOMBSTONE_KEY`를 서버 환경변수로 지정하고 `node scripts/process-withdrawal.mjs <신청자-UUID> <프로젝트-ref> --process-verified-request`를 실행한다.
+5. 검증된 요청은 별도 승인 후 제한된 서버에서만 처리한다. 처리에는 SUPABASE_URL과 SUPABASE_SERVICE_ROLE_KEY가 필요하며, 키는 서버 환경변수로만 둔다.
+   `BACKUP_ROOT`, `WITHDRAWAL_TOMBSTONE_PATH`, `WITHDRAWAL_TOMBSTONE_HEAD_PATH`, `WITHDRAWAL_TOMBSTONE_WITNESS_PATH`, `WITHDRAWAL_TOMBSTONE_KEY`를 지정한다. witness는 원장·checkpoint와 다른 실제 저장장치에 두며 같은 PC의 다른 폴더는 독립 witness가 아니다. 새 설치는 먼저 `node scripts/initialize-withdrawal-ledger.mjs`로 genesis 원장과 checkpoint를 만들고, 원장이 genesis만 가진 상태에서 `node scripts/process-withdrawal.mjs --initialize-witness <프로젝트-ref>`로 독립 witness를 초기화한다. 회원 처리는 `node scripts/process-withdrawal.mjs <신청자-UUID> <프로젝트-ref> --process-verified-request`를 사용한다.
 6. 계정 삭제 상태, Storage API 결과, 남은 요청 여부만 기록하고 토큰·비밀키·개인 데이터는 로그에서 제외한다.
 
 ### 독립 탈퇴 기록
 
-개발 브랜치의 운영자 처리기는 개인정보 원문 대신 회원 UUID의 HMAC 지문, Supabase 프로젝트 범위, 순번, 시각 및 앞 레코드 서명을 JSONL 원장에 기록한다. 별도 `WITHDRAWAL_TOMBSTONE_HEAD_PATH`에는 마지막 순번과 서명을 가진 MAC 서명 checkpoint를 원자 교체와 fsync로 저장한다. 초기화·추가·복구 모두 두 파일이 서로 일치해야 하며, 원장 단독의 삭제·과거 prefix 복원·불완전 추가는 차단된다. 최초 사용 전 `scripts/initialize-withdrawal-ledger.mjs`로 genesis와 checkpoint를 만든다. HMAC 키는 별도 비밀 저장소에서 프로세스 환경변수 `WITHDRAWAL_TOMBSTONE_KEY`로만 제공하고, `WITHDRAWAL_TOMBSTONE_SCOPE`에는 해당 프로젝트 ref를 둔다. 원장과 checkpoint는 backup snapshot 및 30일 파기 대상 밖의 접근 제한된 암호화 저장소에 둔다. 원장 기록과 fsync가 끝나지 않으면 Storage/Auth 정리를 진행하지 않는다. 실패 시 요청 잠금은 남아 있어 재시도할 수 있다.
+개발 브랜치의 운영자 처리기는 개인정보 원문 대신 회원 UUID의 HMAC 지문, Supabase 프로젝트 범위, 순번, 시각 및 앞 레코드 서명을 JSONL 원장에 기록한다. 별도 `WITHDRAWAL_TOMBSTONE_HEAD_PATH`에는 마지막 순번과 서명을 가진 MAC 서명 checkpoint를 원자 교체와 fsync로 저장한다. 추가 `WITHDRAWAL_TOMBSTONE_WITNESS_PATH`에는 각 원장 서명과 단조 증가 순번을 별도 MAC chain으로 기록한다. 프로세스는 witness가 원장 및 checkpoint와 다른 장치에 있고 backup root 밖에 있는지 검사하며, 함께 과거로 복원된 원장·checkpoint를 witness가 앞서 있으면 fail-closed한다. 원장 기록 후 witness 쓰기 전에 중단된 경우 다음 재시도에서 원장을 대조해 witness를 따라잡고 중복 삭제 표식은 추가하지 않는다. HMAC 키는 별도 비밀 저장소에서 프로세스 환경변수 `WITHDRAWAL_TOMBSTONE_KEY`로만 제공하고, `WITHDRAWAL_TOMBSTONE_SCOPE`에는 해당 프로젝트 ref를 둔다. 초기화 전 기존 탈퇴 표식이 있는 원장에 새 witness를 연결하는 것은 허용되지 않는다. 원장·checkpoint는 backup snapshot 및 30일 파기 대상 밖의 접근 제한된 암호화 저장소에 둔다. 원장과 witness의 동기화가 끝나지 않으면 Storage/Auth 정리를 진행하지 않는다.
+
+최초 증분 시험은 임시 파일로 원장과 local checkpoint를 함께 과거로 복원하고, 외부 witness의 더 높은 순번이 이를 거부하는지 확인한다. 임시 파일 시험은 처리 로직만 증명한다. 별도 물리 장치/관리자가 실제로 분리되어 있는지는 운영자가 장치·ACL·암호화를 지정한 후 확인해야 한다. witness가 없거나 손상되거나 현재 ledger보다 앞서 있으면 자동 재초기화하지 말고 운영자 복구 승인 전까지 중단한다.
+
+### 기존 사진 소유권 전환
+
+011–012 정책은 Storage `owner_id`가 게시글 작성자와 일치하는 사진만 공개 게시글에 연결한다. 기존 객체의 `owner_id`가 비어 있거나 경로 prefix·게시글 작성자와 불일치하면 새 접근은 차단되고 탈퇴 사진 목록도 `photo ownership needs review`로 fail-closed한다. 이를 우회해 버킷을 공개하거나 Storage SQL 직접 삭제를 하지 않는다.
+
+운영 전에는 경로를 출력하지 않는 집계 preflight로 버킷별 누락·불일치·미연결 건수를 먼저 확인한다. 누락 객체는 prefix UUID, `image_paths`, 단일 게시글 작성자 관계가 모두 일치하는 경우만 후보로 분류한다. 불일치·중복·게시글 없는 객체는 수동 검토 대상으로 남긴다. 후보 매핑은 격리 환경의 합성 파일로 접근·탈퇴·복구를 시험한 뒤, 공식 지원되는 Storage API/마이그레이션 방식과 승인된 백업이 마련된 경우에만 별도 승인을 받아 적용한다. 지원되는 안전한 소유권 갱신 수단이 확인되지 않으면 기존 파일을 비공개 상태로 유지하고 소유자 재업로드 또는 운영자 확인 절차를 택한다. 데이터가 모호한 상태에서 `owner_id`를 추정해 일괄 갱신하지 않는다.
 
 복구 실행기는 독립 원장과 키를 검증하지 못하면 중단한다. snapshot보다 나중에 탈퇴한 사용자가 snapshot Auth manifest에 있으면, 복원된 로컬 격리 프로젝트에서 탈퇴 요청을 다시 만들고 기존 `lt_prepare_withdrawal` → Storage API 제거 → Auth Admin 삭제 흐름으로 재처리한다. 다른 회원 답글·사진과 placeholder 연결을 검증하기 전에는 복원 환경을 공개하지 않는다. 원장은 snapshot/retention root 밖에 있어야 한다.
 

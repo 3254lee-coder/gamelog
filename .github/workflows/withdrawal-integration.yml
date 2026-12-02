@@ -14,7 +14,9 @@ on:
       - 'scripts/ops-backup-retention.mjs'
       - 'scripts/register-backup-task.ps1'
       - 'scripts/run-backup-task.ps1'
+      - 'scripts/backup-task-marker.ps1'
       - 'scripts/Initialize-BackupCredentials.ps1'
+      - 'tests/backup-task-marker.test.ps1'
       - 'scripts/process-withdrawal.mjs'
       - 'scripts/initialize-withdrawal-ledger.mjs'
       - 'supabase/migrations/**'
@@ -33,6 +35,16 @@ on:
 permissions:
   contents: read
 jobs:
+  backup-marker:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify weekly backup marker warnings
+        shell: pwsh
+        run: ./tests/backup-task-marker.test.ps1
   withdrawal:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

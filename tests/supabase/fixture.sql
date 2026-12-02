@@ -50,7 +50,7 @@ create policy pinned_admin_delete on public.tortoise_pinned_posts for delete to 
   using((select public.lt_test_is_admin()));
 grant select on public.tortoise_pinned_posts to anon,authenticated;
 grant insert,delete on public.tortoise_pinned_posts to authenticated;
-create policy fixture_upload on storage.objects for insert to authenticated with check (bucket_id in ('tortoise-growth-photos','tortoise-post-images') and (storage.foldername(name))[1]=auth.uid()::text);
+create policy fixture_upload on storage.objects for insert to authenticated with check (bucket_id='tortoise-post-images' and (storage.foldername(name))[1]=auth.uid()::text);
 
 -- Failure injection, local fixture only. Exercise Storage's real DELETE endpoint.
 create table public.lt_test_storage_hold(owner_id uuid primary key);
@@ -66,8 +66,23 @@ begin
   return old;
 end;
 $$;
+revoke all on function public.lt_test_fail_photo_delete() from public, anon, authenticated;
 create trigger lt_test_fail_photo_delete before delete on storage.objects
 for each row execute function public.lt_test_fail_photo_delete();
+
+-- Simulate a legacy object whose Storage owner metadata is missing.
+create function public.lt_test_set_storage_owner_id(target_bucket text,target_name text,target_owner text)
+returns integer language plpgsql security definer set search_path='' as $$
+declare changed integer;
+begin
+  update storage.objects set owner_id=target_owner
+  where bucket_id=target_bucket and name=target_name;
+  get diagnostics changed = row_count;
+  return changed;
+end;
+$$;
+revoke all on function public.lt_test_set_storage_owner_id(text,text,text) from public,anon,authenticated;
+grant execute on function public.lt_test_set_storage_owner_id(text,text,text) to service_role;
 
 -- My-page and notification projections used by browser smoke tests.
 alter table public.tortoise_posts add column category text default 'free', add column created_at timestamptz default now();
@@ -153,6 +168,13 @@ create policy own_growth_delete on public.tortoise_growth_records for delete to 
 grant select,insert,update,delete on public.tortoise_growth_records to authenticated;
 
 create policy growth_photos_select_own on storage.objects for select to authenticated
+  using(bucket_id='tortoise-growth-photos' and (storage.foldername(name))[1]=(select auth.uid())::text);
+create policy growth_photos_insert_own on storage.objects for insert to authenticated
+  with check(bucket_id='tortoise-growth-photos' and (storage.foldername(name))[1]=(select auth.uid())::text);
+create policy growth_photos_update_own on storage.objects for update to authenticated
+  using(bucket_id='tortoise-growth-photos' and (storage.foldername(name))[1]=(select auth.uid())::text)
+  with check(bucket_id='tortoise-growth-photos' and (storage.foldername(name))[1]=(select auth.uid())::text);
+create policy growth_photos_delete_own on storage.objects for delete to authenticated
   using(bucket_id='tortoise-growth-photos' and (storage.foldername(name))[1]=(select auth.uid())::text);
 create policy tortoise_images_member_select on storage.objects for select to authenticated
   using(bucket_id='tortoise-post-images' and owner_id=(select auth.uid())::text);
