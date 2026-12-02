@@ -118,7 +118,7 @@ export default function LoginPage() {
         } else {
           setShowSignupOtp(true);
           setMessage(
-            "인증 메일을 보냈습니다. 메일 링크가 열리지 않으면 받은 6자리 인증 코드를 여기에 입력해 주세요."
+            "인증 메일을 보냈습니다. 메일 링크가 열리지 않으면 받은 8자리 인증 코드를 여기에 입력해 주세요."
           );
         }
       } else {
@@ -150,7 +150,13 @@ export default function LoginPage() {
     setBusy(true);
     setMessage("");
     try {
-      const { error } = await db.auth.resend({ type: "signup", email: email.trim() });
+      const { error } = await db.auth.resend({
+        type: "signup",
+        email: email.trim(),
+        options: {
+          emailRedirectTo: authRedirectUrl("/login?verified=1", window.location.origin),
+        },
+      });
       if (error) throw error;
       setMessage("새 인증 메일을 요청했습니다. 가장 최근 메일의 코드를 사용해 주세요.");
     } catch (error) {
@@ -268,12 +274,12 @@ export default function LoginPage() {
         >
           {showSignupOtp ? (
             <div className="space-y-5">
-              <p className="break-keep text-sm leading-6 text-[#718573]">{email.trim()} 주소로 받은 최신 인증 메일의 6자리 코드를 입력해 주세요. 코드는 한 번만 사용할 수 있습니다.</p>
+              <p className="break-keep text-sm leading-6 text-[#718573]">{email.trim()} 주소로 받은 최신 인증 메일의 8자리 코드를 입력해 주세요. 코드는 한 번만 사용할 수 있습니다.</p>
               <label className="block">
                 <span className="mb-2 flex items-center gap-2 text-sm font-bold"><Mail size={17} className="text-[#668b6c]" />이메일 인증 코드</span>
-                <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={signupOtp} onChange={(event) => setSignupOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6자리 코드" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base tracking-[0.3em] outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
+                <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} value={signupOtp} onChange={(event) => setSignupOtp(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="8자리 코드" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base tracking-[0.3em] outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
               </label>
-              <button type="submit" disabled={busy || signupOtp.length !== 6} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#668b6c] px-5 py-4 text-sm font-bold text-white disabled:opacity-50">{busy ? "확인 중..." : "이메일 인증"}<ArrowRight size={18} /></button>
+              <button type="submit" disabled={busy || signupOtp.length !== 8} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#668b6c] px-5 py-4 text-sm font-bold text-white disabled:opacity-50">{busy ? "확인 중..." : "이메일 인증"}<ArrowRight size={18} /></button>
               <button type="button" disabled={busy} onClick={resendSignupOtp} className="min-h-11 w-full text-sm font-bold text-[#668b6c] underline disabled:opacity-50">인증 메일 다시 보내기</button>
               <button type="button" disabled={busy} onClick={() => { setShowSignupOtp(false); setSignupOtp(""); setMessage(""); }} className="min-h-11 w-full text-sm text-[#829482]">이메일 주소 다시 입력</button>
             </div>

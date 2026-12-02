@@ -144,7 +144,7 @@ export default function ResetPasswordPage() {
 
       if (active) {
         setNeedsOtp(true);
-        setMessage("재설정 메일 링크가 열리지 않으면 이메일과 6자리 코드를 입력해 주세요.");
+        setMessage("재설정 메일 링크가 열리지 않으면 이메일과 8자리 코드를 입력해 주세요.");
         setReady(true);
       }
     }
@@ -356,16 +356,16 @@ export default function ResetPasswordPage() {
             </form>
           ) : needsOtp ? (
             <form onSubmit={verifyRecoveryOtp} className="space-y-5">
-              <p className="break-keep text-sm leading-6 text-[#718573]">재설정 메일의 최신 6자리 코드를 입력하면 새 비밀번호 설정 화면이 열립니다.</p>
+              <p className="break-keep text-sm leading-6 text-[#718573]">재설정 메일의 최신 8자리 코드를 입력하면 새 비밀번호 설정 화면이 열립니다.</p>
               <label className="block">
                 <span className="mb-2 flex items-center gap-2 text-sm font-bold">이메일</span>
                 <input required type="email" autoComplete="email" inputMode="email" autoCapitalize="none" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="계정 이메일" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
               </label>
               <label className="block">
-                <span className="mb-2 flex items-center gap-2 text-sm font-bold">6자리 인증 코드</span>
-                <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="메일에 표시된 코드" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base tracking-[0.3em] outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
+                <span className="mb-2 flex items-center gap-2 text-sm font-bold">8자리 인증 코드</span>
+                <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="메일에 표시된 코드" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base tracking-[0.3em] outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
               </label>
-              <button type="submit" disabled={busy || otp.length !== 6 || !email.trim()} className="min-h-12 w-full rounded-xl bg-[#668b6c] px-5 py-4 text-sm font-bold text-white disabled:opacity-50">{busy ? "확인 중..." : "코드 확인"}</button>
+              <button type="submit" disabled={busy || otp.length !== 8 || !email.trim()} className="min-h-12 w-full rounded-xl bg-[#668b6c] px-5 py-4 text-sm font-bold text-white disabled:opacity-50">{busy ? "확인 중..." : "코드 확인"}</button>
               <button type="button" disabled={busy || !email.trim()} onClick={resendRecoveryOtp} className="min-h-11 w-full text-sm font-bold text-[#668b6c] underline disabled:opacity-50">재설정 메일 다시 보내기</button>
               <Link href="/login" className="inline-flex min-h-11 w-full items-center justify-center text-sm text-[#829482]">로그인 화면으로</Link>
             </form>

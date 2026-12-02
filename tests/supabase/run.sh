@@ -8,6 +8,7 @@ web_pid=""
 restore_workdir=""
 full_restore_workdir=""
 witness_workdir=""
+otp_workdir=""
 cleanup() {
   if [[ -n "$web_pid" ]]; then kill "$web_pid" 2>/dev/null || true; fi
   (cd "$workdir" && supabase stop --no-backup >/dev/null 2>&1) || true
@@ -16,6 +17,9 @@ cleanup() {
   fi
   if [[ -n "$full_restore_workdir" ]]; then
     (cd "$full_restore_workdir" && supabase stop --no-backup >/dev/null 2>&1) || true
+  fi
+  if [[ -n "$otp_workdir" ]]; then
+    (cd "$otp_workdir" && supabase stop --no-backup >/dev/null 2>&1) || true
   fi
   if [[ -n "$witness_workdir" ]]; then rm -rf "$witness_workdir"; fi
 }
@@ -165,5 +169,21 @@ full_restore_workdir="$(mktemp -d)"
   echo "PASS: damaged full snapshot was rejected before the isolated target changed"
   SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
     WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir" --withdrawal-ledger "$WITHDRAWAL_TOMBSTONE_PATH" --withdrawal-head "$WITHDRAWAL_TOMBSTONE_HEAD_PATH" --withdrawal-witness "$WITHDRAWAL_TOMBSTONE_WITNESS_PATH" --backup-root "$workdir/ops-backup"
+  supabase stop --no-backup >/dev/null
+)
+
+# Use a separate, throwaway Auth project that captures messages locally; no external SMTP or mailbox is used.
+otp_workdir="$(mktemp -d)"
+(
+  cd "$otp_workdir"
+  supabase init >/dev/null
+  node "$root/tests/supabase/prepare-email-otp-project.mjs" "$otp_workdir"
+  supabase start -x studio,imgproxy,logflare,vector,edge-runtime,realtime >/dev/null
+  set -a
+  source <(supabase status -o env)
+  set +a
+  [[ "$API_URL" == http://127.0.0.1:54321 || "$API_URL" == http://localhost:54321 ]]
+  API_URL="$API_URL" ANON_KEY="$ANON_KEY" MAILPIT_URL="http://127.0.0.1:54324" \
+    node "$root/tests/supabase/email-otp.mjs"
   supabase stop --no-backup >/dev/null
 )

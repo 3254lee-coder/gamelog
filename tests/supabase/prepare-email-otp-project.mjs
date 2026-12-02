@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+const project = process.argv[2];
+assert.ok(project, "temporary Supabase project path is required");
+const configPath = join(project, "supabase", "config.toml");
+let config = await readFile(configPath, "utf8");
+
+function setToml(section, key, value) {
+  const lines = config.split(/\r?\n/);
+  const header = `[${section}]`;
+  let start = lines.findIndex((line) => line.trim() === header);
+  if (start < 0) {
+    lines.push("", header, `${key} = ${value}`);
+  } else {
+    let end = start + 1;
+    while (end < lines.length && !/^\s*\[[^\]]+\]\s*$/.test(lines[end])) end++;
+    const keyIndex = lines.findIndex((line, index) => index > start && index < end && new RegExp(`^\\s*${key}\\s*=`).test(line));
+    if (keyIndex >= 0) lines[keyIndex] = `${key} = ${value}`;
+    else lines.splice(end, 0, `${key} = ${value}`);
+  }
+  config = lines.join("\n");
+}
+
+setToml("auth.email", "enable_confirmations", "true");
+setToml("auth.email", "max_frequency", '"1s"');
+setToml("auth.email", "otp_length", "8");
+setToml("auth.email", "otp_expiry", "2");
+
+const templateDir = join(project, "supabase", "templates");
+await mkdir(templateDir, { recursive: true });
+const template = (label) => `<!doctype html><html><body><p>${label}</p><a href="{{ .ConfirmationURL }}">이메일 확인</a><p>One-time code: {{ .Token }}</p><p>Token hash: {{ .TokenHash }}</p></body></html>`;
+await writeFile(join(templateDir, "confirmation.html"), template("가입 확인"));
+await writeFile(join(templateDir, "recovery.html"), template("비밀번호 재설정"));
+setToml("auth.email.template.confirmation", "subject", '"LIKE TURTLE local signup test"');
+setToml("auth.email.template.confirmation", "content_path", '"./supabase/templates/confirmation.html"');
+setToml("auth.email.template.recovery", "subject", '"LIKE TURTLE local recovery test"');
+setToml("auth.email.template.recovery", "content_path", '"./supabase/templates/recovery.html"');
+
+assert.match(config, /enable_confirmations\s*=\s*true/);
+assert.match(config, /otp_length\s*=\s*8/);
+assert.match(config, /otp_expiry\s*=\s*2/);
+await writeFile(configPath, config);
+console.log("PASS: disposable local Auth configured for 8-digit OTP, short expiry, resend throttling, and link-plus-code templates");
