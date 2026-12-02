@@ -175,9 +175,10 @@ full_restore_workdir="$(mktemp -d)"
 # Use a separate, throwaway Auth project that captures messages locally; no external SMTP or mailbox is used.
 otp_workdir="$(mktemp -d)"
 (
-  cd "$otp_workdir"
-  supabase init >/dev/null
+  mkdir -p "$otp_workdir/supabase"
+  cp "$workdir/supabase/config.toml" "$otp_workdir/supabase/config.toml"
   node "$root/tests/supabase/prepare-email-otp-project.mjs" "$otp_workdir"
+  cd "$otp_workdir"
   supabase start -x studio,imgproxy,logflare,vector,edge-runtime,realtime >/dev/null
   set -a
   source <(supabase status -o env)

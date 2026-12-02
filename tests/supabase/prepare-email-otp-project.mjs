@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -6,6 +7,9 @@ const project = process.argv[2];
 assert.ok(project, "temporary Supabase project path is required");
 const configPath = join(project, "supabase", "config.toml");
 let config = await readFile(configPath, "utf8");
+const projectId = `otp-${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+if (/^project_id\s*=.*$/m.test(config)) config = config.replace(/^project_id\s*=.*$/m, `project_id = "${projectId}"`);
+else config = `project_id = "${projectId}"\n${config}`;
 
 function setToml(section, key, value) {
   const lines = config.split(/\r?\n/);
