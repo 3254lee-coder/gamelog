@@ -7,7 +7,8 @@
 - 운영 주소: https://like-turtle.vercel.app
 - 기술: Next.js, TypeScript, Tailwind CSS, Supabase, Vercel
 - 기본 개발 브랜치: `dev/web-readiness`
-- 운영 배포, `main` 병합, Supabase 운영 데이터 변경 및 자동 탈퇴 활성화는 사용자의 명시적 별도 승인이 있어야 한다.
+- `dev/web-readiness`의 일반 Push, 통합 CI, 격리 개발 Supabase를 사용하는 Vercel 개발용 Preview 배포와 재검증은 승인되어 있다. 같은 범위에 반복 승인은 필요하지 않다.
+- `main` 병합·Push, Production 배포·승격, 운영 DB·Auth·Storage 변경 및 자동 탈퇴 활성화는 별도 명시 승인 전까지 금지한다.
 
 ## 협업 역할
 
@@ -40,7 +41,7 @@
 4. 기존 미커밋 변경·미추적 파일·사용자 작업을 확인한다. `reset --hard`, 강제 checkout, force push, 덮어쓰기, 사용자 변경 삭제를 하지 않는다.
 5. 로컬 저장소가 최신 원격보다 뒤졌거나 더러운 경우 사용자 파일을 동기화로 덮지 않는다. GitHub API 또는 사용자 변경을 보존하는 격리 worktree를 사용한다.
 6. GitHub API를 통해 파일을 갱신할 때는 먼저 현 브랜치의 최신 파일과 blob SHA를 읽고, 같은 파일 쓰기는 순차 수행한다.
-7. PR은 검토용 초안으로만 준비할 수 있다. 병합·승인·배포는 별도 허가 없이 하지 않는다.
+7. PR은 검토용 초안으로만 준비할 수 있다. 병합과 Production 배포는 별도 허가 없이 하지 않는다. 개발 브랜치 Push와 격리 Preview 배포에는 위 개발 승인을 적용한다.
 8. 커밋 및 보고에는 브랜치, SHA, 파일, CI 링크를 명시한다.
 
 ## Supabase 및 데이터 보호
@@ -59,7 +60,8 @@
 
 - 환경 변수의 **이름/설정 여부**만 확인하고 값은 출력하지 않는다.
 - `SUPABASE_SERVICE_ROLE_KEY`는 서버 전용이다. 브라우저·로그·CI artifact·저장소에 노출하지 않는다.
-- Preview는 격리 개발 Supabase를 사용한다. 운영 DB를 대상으로 하는 Preview 파괴 테스트를 하지 않는다.
+- `dev/web-readiness` Push로 개발용 Preview를 생성할 수 있다. 배포 후 브랜치, SHA, 배포 환경 및 격리 개발 Supabase 연결을 확인한다.
+- Preview 연결이 불명확하거나 운영 Supabase를 가리키면 데이터·인증 쓰기 시험을 중단한다.
 - 빌드 로그에서 비밀 값, 개인정보, 실제 사진 URL을 노출하지 않는다.
 - Vercel production deploy, 운영 변수 수정, 도메인/접근정책 변경은 별도 승인 없이는 금지한다.
 - 롤백은 코드만 되돌린다. DB 변경, Auth 삭제, Storage 파일 삭제는 코드 롤백으로 복구된다고 설명하지 않는다.
