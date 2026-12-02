@@ -14,6 +14,7 @@ import {
   UserRound,
 } from "lucide-react";
 import {authMessage} from "@/lib/auth-message";
+import { authRedirectUrl } from "@/lib/auth-redirect.mjs";
 import { getSupabase } from "@/lib/supabase";
 
 type Mode = "login" | "signup";
@@ -25,11 +26,14 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [nickname, setNickname] = useState("");
   const [mode, setMode] = useState<Mode>("login");
+  const [showSignupOtp, setShowSignupOtp] = useState(false);
+  const [signupOtp, setSignupOtp] = useState("");
   const [message, setMessage] = useState("");
   useEffect(() => {
     const status = new URLSearchParams(window.location.search).get("withdrawal");
     if (status === "pending") setMessage("탈퇴 요청이 접수되었습니다. 처리 중에는 다시 로그인하거나 데이터를 변경할 수 없습니다.");
     if (status === "complete") setMessage("회원 탈퇴가 완료되었습니다.");
+    if (new URLSearchParams(window.location.search).get("verified") === "1") setMessage("이메일 인증이 완료되었습니다. 로그인해 주세요.");
   }, []);
   const [busy, setBusy] = useState(false);
 
@@ -72,13 +76,28 @@ export default function LoginPage() {
     setMessage("");
 
     try {
-      if (mode === "signup") {
+      if (showSignupOtp) {
+        const { data, error } = await db.auth.verifyOtp({
+          email: cleanEmail,
+          token: signupOtp.trim(),
+          type: "signup",
+        });
+        if (error) throw error;
+        setShowSignupOtp(false);
+        setSignupOtp("");
+        if (data.session) {
+          router.push("/my");
+          router.refresh();
+        } else {
+          setMode("login");
+          setMessage("이메일 인증이 완료되었습니다. 로그인해 주세요.");
+        }
+      } else if (mode === "signup") {
         const { data, error } = await db.auth.signUp({
           email: cleanEmail,
           password,
           options: {
-            emailRedirectTo:
-              window.location.origin + "/login",
+            emailRedirectTo: authRedirectUrl("/login?verified=1", window.location.origin),
             data: {
               nickname: cleanNickname,
               display_name: cleanNickname,
@@ -97,8 +116,9 @@ export default function LoginPage() {
           router.push("/my");
           router.refresh();
         } else {
+          setShowSignupOtp(true);
           setMessage(
-            "회원가입 요청이 완료되었습니다. 이메일 인증이 필요한 경우 받은 메일을 확인해 주세요."
+            "인증 메일을 보냈습니다. 메일 링크가 열리지 않으면 받은 6자리 인증 코드를 여기에 입력해 주세요."
           );
         }
       } else {
@@ -119,6 +139,22 @@ export default function LoginPage() {
       setMessage(
         authMessage(error, "요청을 처리하지 못했습니다.")
       );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resendSignupOtp() {
+    const db = getSupabase();
+    if (!db || busy || !email.trim()) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await db.auth.resend({ type: "signup", email: email.trim() });
+      if (error) throw error;
+      setMessage("새 인증 메일을 요청했습니다. 가장 최근 메일의 코드를 사용해 주세요.");
+    } catch (error) {
+      setMessage(authMessage(error, "인증 메일을 다시 보내지 못했습니다."));
     } finally {
       setBusy(false);
     }
@@ -148,8 +184,7 @@ export default function LoginPage() {
       const { error } = await db.auth.resetPasswordForEmail(
         email.trim(),
         {
-          redirectTo:
-            window.location.origin + "/reset-password",
+          redirectTo: authRedirectUrl("/reset-password", window.location.origin),
         }
       );
 
@@ -169,6 +204,8 @@ export default function LoginPage() {
 
   function switchMode() {
     setMode(isLogin ? "signup" : "login");
+    setShowSignupOtp(false);
+    setSignupOtp("");
     setMessage("");
     setTermsAgreed(false);
     setPrivacyRead(false);
@@ -229,6 +266,18 @@ export default function LoginPage() {
           onSubmit={submit}
           className="rounded-[22px] border border-[#e3e9df] bg-white p-5 shadow-sm sm:rounded-[28px] sm:p-7 md:p-9"
         >
+          {showSignupOtp ? (
+            <div className="space-y-5">
+              <p className="break-keep text-sm leading-6 text-[#718573]">{email.trim()} 주소로 받은 최신 인증 메일의 6자리 코드를 입력해 주세요. 코드는 한 번만 사용할 수 있습니다.</p>
+              <label className="block">
+                <span className="mb-2 flex items-center gap-2 text-sm font-bold"><Mail size={17} className="text-[#668b6c]" />이메일 인증 코드</span>
+                <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={signupOtp} onChange={(event) => setSignupOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6자리 코드" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base tracking-[0.3em] outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
+              </label>
+              <button type="submit" disabled={busy || signupOtp.length !== 6} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#668b6c] px-5 py-4 text-sm font-bold text-white disabled:opacity-50">{busy ? "확인 중..." : "이메일 인증"}<ArrowRight size={18} /></button>
+              <button type="button" disabled={busy} onClick={resendSignupOtp} className="min-h-11 w-full text-sm font-bold text-[#668b6c] underline disabled:opacity-50">인증 메일 다시 보내기</button>
+              <button type="button" disabled={busy} onClick={() => { setShowSignupOtp(false); setSignupOtp(""); setMessage(""); }} className="min-h-11 w-full text-sm text-[#829482]">이메일 주소 다시 입력</button>
+            </div>
+          ) : <>
           <div className="space-y-5">
             {!isLogin && (
               <label className="block">
@@ -442,6 +491,7 @@ export default function LoginPage() {
                 : "로그인하기"}
             </button>
           </div>
+          </>}
         </form>
 
         <div className="mt-6 text-center sm:mt-8">

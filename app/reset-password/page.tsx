@@ -9,6 +9,8 @@ import {
   LockKeyhole,
   Turtle,
 } from "lucide-react";
+import { authMessage } from "@/lib/auth-message";
+import { authRedirectUrl } from "@/lib/auth-redirect.mjs";
 import { getSupabase } from "@/lib/supabase";
 
 export default function ResetPasswordPage() {
@@ -21,6 +23,9 @@ export default function ResetPasswordPage() {
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState(false);
   const [message, setMessage] = useState("");
+  const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
+  const [needsOtp, setNeedsOtp] = useState(false);
 
   useEffect(() => {
     const db = getSupabase();
@@ -55,9 +60,9 @@ export default function ResetPasswordPage() {
 
       if (params.get("error") || hash.get("error")) {
         if (active) {
-          setMessage(
-            "인증 링크가 만료되었거나 유효하지 않습니다."
-          );
+          const code = params.get("error_code") || hash.get("error_code") || params.get("error") || hash.get("error");
+          setMessage(authMessage({ code }, "인증 링크를 확인하지 못했습니다."));
+          setNeedsOtp(true);
           setReady(true);
         }
         return;
@@ -73,7 +78,8 @@ export default function ResetPasswordPage() {
         if (!active) return;
 
         if (error) {
-          setMessage("인증 링크를 확인하지 못했습니다.");
+          setMessage(authMessage(error, "인증 링크를 확인하지 못했습니다."));
+          setNeedsOtp(true);
         } else {
           setAllowed(true);
         }
@@ -94,7 +100,8 @@ export default function ResetPasswordPage() {
         if (!active) return;
 
         if (error) {
-          setMessage("인증 링크를 확인하지 못했습니다.");
+          setMessage(authMessage(error, "인증 링크를 확인하지 못했습니다."));
+          setNeedsOtp(true);
         } else {
           setAllowed(true);
         }
@@ -136,9 +143,8 @@ export default function ResetPasswordPage() {
       }
 
       if (active) {
-        setMessage(
-          "비밀번호 재설정 이메일의 링크로 접속해 주세요."
-        );
+        setNeedsOtp(true);
+        setMessage("재설정 메일 링크가 열리지 않으면 이메일과 6자리 코드를 입력해 주세요.");
         setReady(true);
       }
     }
@@ -150,6 +156,41 @@ export default function ResetPasswordPage() {
       subscription.unsubscribe();
     };
   }, []);
+
+  async function verifyRecoveryOtp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const db = getSupabase();
+    if (!db || busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await db.auth.verifyOtp({ email: email.trim(), token: otp.trim(), type: "recovery" });
+      if (error) throw error;
+      setAllowed(true);
+      setNeedsOtp(false);
+      setMessage("이메일 인증이 완료되었습니다. 새 비밀번호를 입력해 주세요.");
+    } catch (error) {
+      setMessage(authMessage(error, "인증 코드를 확인하지 못했습니다. 최신 메일의 코드를 사용해 주세요."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resendRecoveryOtp() {
+    const db = getSupabase();
+    if (!db || busy || !email.trim()) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await db.auth.resetPasswordForEmail(email.trim(), { redirectTo: authRedirectUrl("/reset-password", window.location.origin) });
+      if (error) throw error;
+      setMessage("재설정 메일을 다시 요청했습니다. 가장 최근 메일의 코드를 사용해 주세요.");
+    } catch (error) {
+      setMessage(authMessage(error, "재설정 메일을 다시 보내지 못했습니다."));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(
     event: FormEvent<HTMLFormElement>
@@ -190,11 +231,7 @@ export default function ResetPasswordPage() {
       setConfirm("");
       setMessage("비밀번호가 변경되었습니다.");
     } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "비밀번호 변경에 실패했습니다."
-      );
+      setMessage(authMessage(error, "비밀번호 변경에 실패했습니다."));
     } finally {
       setBusy(false);
     }
@@ -316,6 +353,21 @@ export default function ResetPasswordPage() {
                   ? "변경 중..."
                   : "새 비밀번호 저장"}
               </button>
+            </form>
+          ) : needsOtp ? (
+            <form onSubmit={verifyRecoveryOtp} className="space-y-5">
+              <p className="break-keep text-sm leading-6 text-[#718573]">재설정 메일의 최신 6자리 코드를 입력하면 새 비밀번호 설정 화면이 열립니다.</p>
+              <label className="block">
+                <span className="mb-2 flex items-center gap-2 text-sm font-bold">이메일</span>
+                <input required type="email" autoComplete="email" inputMode="email" autoCapitalize="none" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="계정 이메일" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
+              </label>
+              <label className="block">
+                <span className="mb-2 flex items-center gap-2 text-sm font-bold">6자리 인증 코드</span>
+                <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="메일에 표시된 코드" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base tracking-[0.3em] outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
+              </label>
+              <button type="submit" disabled={busy || otp.length !== 6 || !email.trim()} className="min-h-12 w-full rounded-xl bg-[#668b6c] px-5 py-4 text-sm font-bold text-white disabled:opacity-50">{busy ? "확인 중..." : "코드 확인"}</button>
+              <button type="button" disabled={busy || !email.trim()} onClick={resendRecoveryOtp} className="min-h-11 w-full text-sm font-bold text-[#668b6c] underline disabled:opacity-50">재설정 메일 다시 보내기</button>
+              <Link href="/login" className="inline-flex min-h-11 w-full items-center justify-center text-sm text-[#829482]">로그인 화면으로</Link>
             </form>
           ) : (
             <div className="py-3 text-center">
