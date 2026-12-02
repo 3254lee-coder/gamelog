@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const project = process.argv[2];
@@ -45,5 +45,13 @@ setToml("auth.email.template.recovery", "content_path", '"./supabase/templates/r
 assert.match(config, /enable_confirmations\s*=\s*true/);
 assert.match(config, /otp_length\s*=\s*8/);
 assert.match(config, /otp_expiry\s*=\s*2/);
+assert.match(config, /\[auth\.email\.template\.confirmation\][\s\S]*?content_path\s*=\s*"\.\/supabase\/templates\/confirmation\.html"/);
+assert.match(config, /\[auth\.email\.template\.recovery\][\s\S]*?content_path\s*=\s*"\.\/supabase\/templates\/recovery\.html"/);
+await access(join(project, "supabase", "templates", "confirmation.html"));
+await access(join(project, "supabase", "templates", "recovery.html"));
+const configFiles = await readdir(join(project, "supabase"));
+assert.ok(!configFiles.includes("config.json") && !configFiles.includes("config.jsonc"),
+  "converted TOML must be the only active Supabase config file");
 await writeFile(configPath, config);
 console.log("PASS: disposable local Auth configured for 8-digit OTP, short expiry, resend throttling, and link-plus-code templates");
+

@@ -179,6 +179,7 @@ otp_workdir="$(mktemp -d)"
   supabase init >/dev/null
   supabase config convert --to toml --reason ci-or-deploy >/dev/null
   node "$root/tests/supabase/prepare-email-otp-project.mjs" "$otp_workdir"
+  supabase config validate
   supabase start -x studio,imgproxy,logflare,vector,edge-runtime,realtime >/dev/null
   set -a
   source <(supabase status -o env)
@@ -188,3 +189,4 @@ otp_workdir="$(mktemp -d)"
     node "$root/tests/supabase/email-otp.mjs"
   supabase stop --no-backup >/dev/null
 )
+

@@ -56,6 +56,7 @@ function parseEmail(message) {
     // Keep diagnostics useful without ever printing an address, OTP, token hash, URL, or message body.
     const safeShape = {
       rootKeys: Object.keys(message ?? {}).sort(),
+      hasConfiguredSubject: /local (signup|recovery) test/i.test(String(message?.Subject ?? "")),
       bodyFieldPaths: strings.map(({ path }) => path).filter((path) => /text|html|body|message/i.test(path)),
       hasTemplateLabel: /One-time code:/i.test(body),
       hasEightDigitLabel: /One-time code:\s*[0-9]{8}(?![0-9])/i.test(body),
