@@ -24,9 +24,9 @@
 | 2 | 기존 웹 UX·기능 개선 | 완료 |
 | 3 | 안전·개인정보·탈퇴 처리 구현 | 개발 브랜치 완료, 운영 미반영 |
 | 4 | 격리 통합 CI와 테스트 자동화 | 구현됨, CI 결과를 매 작업마다 확인 |
-| 5 | 웹 전체 기능 및 반응형 회귀 | CI #163·Preview 공개 흐름 통과, 이메일/외부·실기기 검사는 미검증 |
+| 5 | 웹 전체 기능 및 반응형 회귀 | CI #164·Preview 공개 흐름 통과, 이메일/외부·실기기 검사는 미검증 |
 | 6 | 보안·데이터 무결성 독립 검수 | CI 합성 검증 통과, 관리형 Auth/Storage 실세션 및 운영 migration 이력 미검증 |
-| 7 | 백업·복구·장애 대응 준비 | CI #163의 동일 합성 snapshot 전체 복원 통과, 운영 백업/BitLocker/오프사이트 미검증 |
+| 7 | 백업·복구·장애 대응 준비 | CI #164의 동일 합성 snapshot 전체 복원 통과, 운영 백업/BitLocker/오프사이트 미검증 |
 | 8 | 운영정책·배포 승인 묶음 준비 | 최신 승인 요청서 갱신 완료, 사용자 결정·승인 미완료 |
 | 9 | 별도 승인 후 운영 반영·안정화 | 잠금, 승인 전 실행 금지 |
 
@@ -102,7 +102,7 @@
 
 ## 2026-12-02 검증 기준
 
-- 개발 HEAD `ba2af2bf5f45ffa8d72d012c56902f4650ca0d80`, GitHub Actions CI #163 성공. 링크와 범위는 `docs/web-final-audit.md`의 2026-12-02 부록.
-- Preview 환경변수는 `dev/web-readiness`에 한정된 격리 Supabase를 가리키고 Production scope와 분리됨을 값 미출력 조회로 확인했다. 해당 SHA의 Preview에서 홈페이지 피드와 공개 합성 게시글 흐름을 확인했다.
+- 개발 HEAD `677df152cf0e2e277160afd30169370ab4bdf54f`, GitHub Actions CI #164 성공. 링크와 범위는 `docs/web-final-audit.md`의 2026-12-02 부록.
+- 정확한 HEAD의 Vercel Preview가 READY이며, 웹 앱 코드가 변경되지 않은 부록의 검증 SHA에서 홈페이지 피드와 공개 합성 게시글 흐름을 확인했다. Preview 환경변수는 `dev/web-readiness`에 한정된 격리 Supabase를 가리키고 Production scope와 분리됨을 값 미출력 조회로 확인했다.
 - 관리형 테스트 Supabase PostgreSQL은 17.12.0.002, 운영 프로젝트의 관리 메타데이터 표시는 17.11.0.003이다. 운영 migration history 조회는 0건을 반환했으며, 이것은 실제 schema 이력이 비었다는 증명이 아니므로 운영 호환성 적합 판정에 사용하지 않는다.
 - 운영 DB 변경, 실제 Auth/Storage 작업, 실제 회원 삭제, 운영 백업, Task Scheduler 등록/활성화, main 병합, Production 배포는 하지 않았다.
