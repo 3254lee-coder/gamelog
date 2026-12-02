@@ -38,7 +38,9 @@ const guest=createClient(url,process.env.ANON_KEY,options);
 ok(await upload(A,gallery,"post.png"));ok(await upload(A,diary,"growth.png"));ok(await upload(B,gallery,"keep.png"));ok(await upload(A,gallery,"unlinked.png"));ok(await upload(B,gallery,"unlinked.png"));
 assert.ok((await B.client.storage.from(diary).download(A.id+"/growth.png")).error,"another member cannot download a private growth photo by guessing its path");
 assert.ok((await B.client.storage.from(diary).upload(A.id+"/forged.png",new Uint8Array([4,5,6]),{contentType:"image/png"})).error,"another member cannot upload into the owner's growth-photo folder");
-assert.ok((await B.client.storage.from(diary).remove([A.id+"/growth.png"])).error,"another member cannot delete the owner's growth photo");
+const forgedGrowthDelete=await B.client.storage.from(diary).remove([A.id+"/growth.png"]);
+assert.ok(forgedGrowthDelete.error || (await admin.storage.from(diary).download(A.id+"/growth.png")).data,
+  "another member cannot delete the owner's growth photo even if Storage returns an empty success response");
 const post=ok(await A.client.from("tortoise_posts").insert({author_id:A.id,title:"A original",content:"A private text",image_paths:[A.id+"/post.png"]}).select().single());
 const bPost=ok(await B.client.from("tortoise_posts").insert({author_id:B.id,title:"B original",content:"B post remains",image_paths:[B.id+"/keep.png"]}).select().single());
 const homeLatest=ok(await guest.rpc("browse_tortoise_posts",{
