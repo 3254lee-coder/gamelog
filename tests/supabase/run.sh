@@ -92,6 +92,7 @@ if ! node "$root/tests/supabase/live.mjs"; then
   exit 1
 fi
 node "$root/tests/supabase/account-browser.mjs"
+node "$root/tests/supabase/auth-otp-ui.mjs"
 node --test "$root/tests/withdrawal-runner.test.mjs"
 node --test "$root/tests/withdrawal-tombstones.test.mjs"
 node --test "$root/tests/ops-backup-retention.test.mjs"

@@ -13,6 +13,8 @@ import { authMessage } from "@/lib/auth-message";
 import { authRedirectUrl } from "@/lib/auth-redirect.mjs";
 import { getSupabase } from "@/lib/supabase";
 
+const PASSWORD_RESET_EMAIL_KEY = "like-turtle:password-reset-email";
+
 export default function ResetPasswordPage() {
   const router = useRouter();
 
@@ -28,6 +30,17 @@ export default function ResetPasswordPage() {
   const [needsOtp, setNeedsOtp] = useState(false);
 
   useEffect(() => {
+    let requestedEmail: string | null = null;
+    try {
+      requestedEmail = window.sessionStorage.getItem(PASSWORD_RESET_EMAIL_KEY);
+      if (requestedEmail) window.sessionStorage.removeItem(PASSWORD_RESET_EMAIL_KEY);
+    } catch {
+      // Email entry remains available when browser storage is unavailable.
+    }
+    if (requestedEmail) {
+      setEmail(requestedEmail);
+    }
+
     const db = getSupabase();
 
     if (!db) {
@@ -144,7 +157,9 @@ export default function ResetPasswordPage() {
 
       if (active) {
         setNeedsOtp(true);
-        setMessage("재설정 메일 링크가 열리지 않으면 이메일과 8자리 코드를 입력해 주세요.");
+        setMessage(requestedEmail
+          ? "재설정 메일을 보냈습니다. 받은편지함의 8자리 코드를 입력하거나 메일 링크를 열어 주세요."
+          : "재설정 메일 링크가 열리지 않으면 이메일과 8자리 코드를 입력해 주세요.");
         setReady(true);
       }
     }
@@ -238,6 +253,11 @@ export default function ResetPasswordPage() {
   }
 
   async function goToLogin() {
+    try {
+      if (email.trim()) window.sessionStorage.setItem(PASSWORD_RESET_EMAIL_KEY, email.trim());
+    } catch {
+      // Login remains available with manual email entry when browser storage is unavailable.
+    }
     const db = getSupabase();
     await db?.auth.signOut();
     router.push("/login");
@@ -359,11 +379,11 @@ export default function ResetPasswordPage() {
               <p className="break-keep text-sm leading-6 text-[#718573]">재설정 메일의 최신 8자리 코드를 입력하면 새 비밀번호 설정 화면이 열립니다.</p>
               <label className="block">
                 <span className="mb-2 flex items-center gap-2 text-sm font-bold">이메일</span>
-                <input required type="email" autoComplete="email" inputMode="email" autoCapitalize="none" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="계정 이메일" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
+                <input required type="email" autoFocus={!email} autoComplete="email" inputMode="email" autoCapitalize="none" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="계정 이메일" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
               </label>
               <label className="block">
                 <span className="mb-2 flex items-center gap-2 text-sm font-bold">8자리 인증 코드</span>
-                <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="메일에 표시된 코드" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base tracking-[0.3em] outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
+                <input required autoFocus={Boolean(email)} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="메일에 표시된 코드" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base tracking-[0.3em] outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
               </label>
               <button type="submit" disabled={busy || otp.length !== 8 || !email.trim()} className="min-h-12 w-full rounded-xl bg-[#668b6c] px-5 py-4 text-sm font-bold text-white disabled:opacity-50">{busy ? "확인 중..." : "코드 확인"}</button>
               <button type="button" disabled={busy || !email.trim()} onClick={resendRecoveryOtp} className="min-h-11 w-full text-sm font-bold text-[#668b6c] underline disabled:opacity-50">재설정 메일 다시 보내기</button>

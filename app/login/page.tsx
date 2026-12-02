@@ -20,6 +20,7 @@ import { getSupabase } from "@/lib/supabase";
 type Mode = "login" | "signup";
 
 const POLICY_VERSION = "2026-11-30";
+const PASSWORD_RESET_EMAIL_KEY = "like-turtle:password-reset-email";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -30,6 +31,15 @@ export default function LoginPage() {
   const [signupOtp, setSignupOtp] = useState("");
   const [message, setMessage] = useState("");
   useEffect(() => {
+    try {
+      const recoveryEmail = window.sessionStorage.getItem(PASSWORD_RESET_EMAIL_KEY);
+      if (recoveryEmail) {
+        setEmail(recoveryEmail);
+        window.sessionStorage.removeItem(PASSWORD_RESET_EMAIL_KEY);
+      }
+    } catch {
+      // Login remains available with manual email entry when browser storage is unavailable.
+    }
     const status = new URLSearchParams(window.location.search).get("withdrawal");
     if (status === "pending") setMessage("탈퇴 요청이 접수되었습니다. 처리 중에는 다시 로그인하거나 데이터를 변경할 수 없습니다.");
     if (status === "complete") setMessage("회원 탈퇴가 완료되었습니다.");
@@ -196,9 +206,13 @@ export default function LoginPage() {
 
       if (error) throw error;
 
-      setMessage(
-        "비밀번호 재설정 메일을 요청했습니다. 받은편지함을 확인해 주세요."
-      );
+      const requestedEmail = email.trim();
+      try {
+        window.sessionStorage.setItem(PASSWORD_RESET_EMAIL_KEY, requestedEmail);
+      } catch {
+        // The reset screen still allows manual email entry when browser storage is unavailable.
+      }
+      router.push("/reset-password");
     } catch (error) {
       setMessage(
         authMessage(error, "비밀번호 재설정 요청에 실패했습니다.")
@@ -277,7 +291,7 @@ export default function LoginPage() {
               <p className="break-keep text-sm leading-6 text-[#718573]">{email.trim()} 주소로 받은 최신 인증 메일의 8자리 코드를 입력해 주세요. 코드는 한 번만 사용할 수 있습니다.</p>
               <label className="block">
                 <span className="mb-2 flex items-center gap-2 text-sm font-bold"><Mail size={17} className="text-[#668b6c]" />이메일 인증 코드</span>
-                <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} value={signupOtp} onChange={(event) => setSignupOtp(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="8자리 코드" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base tracking-[0.3em] outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
+                <input required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} value={signupOtp} onChange={(event) => setSignupOtp(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="8자리 코드" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base tracking-[0.3em] outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
               </label>
               <button type="submit" disabled={busy || signupOtp.length !== 8} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#668b6c] px-5 py-4 text-sm font-bold text-white disabled:opacity-50">{busy ? "확인 중..." : "이메일 인증"}<ArrowRight size={18} /></button>
               <button type="button" disabled={busy} onClick={resendSignupOtp} className="min-h-11 w-full text-sm font-bold text-[#668b6c] underline disabled:opacity-50">인증 메일 다시 보내기</button>

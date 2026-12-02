@@ -156,5 +156,6 @@ try {
   await desktop.waitForURL(base+"/my");
   await desktop.getByRole("heading",{name:"변경검증",exact:true}).waitFor();
   assert.ok(await desktop.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+
   console.log("PASS: mobile signup and consent, profile edit and persistence, ordinary member admin denial, desktop password reset and login");
 } finally {await browser.close();}
