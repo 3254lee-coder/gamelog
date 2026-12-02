@@ -139,3 +139,42 @@ test("a retry catches a witness up after local commit failure and remains idempo
     await rm(files.root, { recursive: true, force: true });
   }
 });
+
+test("concurrent withdrawal appends remain serialized and the independent witness catches up", async () => {
+  const files = await fixturePaths();
+  try {
+    await initializeTombstoneLedger(files.ledger, syntheticKey, syntheticScope, files.head,
+      "2026-12-02T02:00:00.000Z");
+    await initializeWithdrawalWitness(files.witness, files.ledger, syntheticKey, syntheticScope, files.head);
+
+    const appendWithContentionRetry = async (member) => {
+      for (let attempt = 0; attempt < 30; attempt++) {
+        try {
+          return await appendWithdrawalTombstone(files.ledger, member, syntheticKey, syntheticScope,
+            files.head, "2026-12-02T02:01:00.000Z", files.witness);
+        } catch (error) {
+          if (error?.code !== "EEXIST" || attempt === 29) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
+      }
+      assert.fail("concurrent append did not acquire the ledger and witness locks");
+    };
+
+    const results = await Promise.all([
+      appendWithContentionRetry(memberA),
+      appendWithContentionRetry(memberB),
+    ]);
+    assert.deepEqual(results, [true, true]);
+
+    const ledger = await readTombstoneLedger(files.ledger, syntheticKey, syntheticScope, files.head);
+    const witness = await readWithdrawalWitness(files.witness, syntheticKey, syntheticScope);
+    assert.equal(ledger.entries.length, 3);
+    assert.equal(witness.entries.length, 3);
+    assert.equal(ledger.contains(memberA), true);
+    assert.equal(ledger.contains(memberB), true);
+    assert.deepEqual(witness.entries.map((entry) => entry.ledgerSignature),
+      ledger.entries.map((entry) => entry.signature));
+  } finally {
+    await rm(files.root, { recursive: true, force: true });
+  }
+});
