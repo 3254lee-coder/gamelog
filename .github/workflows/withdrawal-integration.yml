@@ -6,9 +6,15 @@ on:
       - '.github/workflows/withdrawal-integration.yml'
       - 'tests/supabase/**'
       - 'app/community/**'
+      - 'app/login/**'
+      - 'app/reset-password/**'
       - 'components/home-community.tsx'
+      - 'lib/auth-message.ts'
+      - 'lib/auth-redirect.mjs'
+      - 'lib/auth-redirect.d.mts'
       - 'lib/post-image-urls.ts'
       - 'tests/ops-backup-retention.test.mjs'
+      - 'tests/auth-redirect.test.mjs'
       - 'scripts/ops-backup.mjs'
       - 'scripts/ops-restore.mjs'
       - 'scripts/ops-backup-retention.mjs'
@@ -63,6 +69,7 @@ jobs:
           version: 11.25.0
       - run: pnpm install --frozen-lockfile --config.node-linker=hoisted
       - run: pnpm audit
+      - run: node --test tests/auth-redirect.test.mjs
       - run: pnpm exec eslint . --max-warnings 0
       - run: npm install --prefix "$RUNNER_TEMP/lt-browser" --ignore-scripts --no-audit playwright-core@1.57.0
       - run: bash tests/supabase/run.sh
