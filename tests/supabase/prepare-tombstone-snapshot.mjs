@@ -32,7 +32,7 @@ if (mode === "prepare") {
   await put("tortoise-growth-photos", growthPhoto, [137,80,78,71,5,6]);
   ok(await admin.from("tortoise_posts").insert([
     { id: postId, author_id: A.id, category: "free", title: "복원 탈퇴 원문", content: "합성 원문은 복구 후 제거되어야 함", image_paths: [photoA] },
-    { id: bPostId, author_id: B.id, category: "tips", title: "보존 게시글", content: "B의 합성 게시글은 보존", image_paths: [] },
+    { id: bPostId, author_id: B.id, category: "tips", title: "보존 게시글", content: "B의 합성 게시글은 보존", image_paths: [photoB] },
   ]));
   ok(await admin.from("tortoise_comments").insert([
     { id: parentId, post_id: postId, author_id: A.id, nickname: "복구 A", content: "복원 탈퇴 댓글" },
