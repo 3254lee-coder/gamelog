@@ -33,6 +33,8 @@ let recoveryRequests = 0;
 let signupRequests = 0;
 let resendRequests = 0;
 const verifiedTypes = [];
+const recoveryLinkToken = "synthetic-ui-recovery-link";
+let verifiedRecoveryLink = false;
 
 try {
   await page.route("**/auth/v1/**", async (route) => {
@@ -62,10 +64,16 @@ try {
     }
     if (path.endsWith("/verify") && method === "POST") {
       const verification = body();
+      if (verification.token_hash) {
+        assert.equal(verification.type, "recovery");
+        assert.equal(verification.token_hash, recoveryLinkToken);
+        verifiedRecoveryLink = true;
+        return reply(session);
+      }
       verifiedTypes.push(verification.type);
       assert.equal(verification.email, email);
       assert.equal(verification.token, "12345678");
-      return reply({ user, session });
+      return reply(session);
     }
     if (path.endsWith("/user") && method === "PUT") {
       assert.equal(body().password, "NewPassword-Ui-123!");
@@ -125,9 +133,10 @@ try {
   const signupOtp = page.locator('input[autocomplete="one-time-code"]');
   await signupOtp.waitFor();
   assert.equal(await signupOtp.getAttribute("pattern"), "[0-9]{8}");
-  assert.equal(await page.locator('input[type="email"]').inputValue(), email);
-  assert.equal(await signupOtp.evaluate((element) => element === document.activeElement), true,
-    "signup OTP transition should focus the code field");
+  await page.getByText(`${email} 주소로 받은 최신 인증 메일의 8자리 코드를 입력해 주세요.`, { exact: false }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    "signup OTP screen should fit a mobile viewport");
+  await page.locator('input[autocomplete="one-time-code"]:focus').waitFor();
   await page.getByRole("button", { name: "인증 메일 다시 보내기" }).click();
   await page.getByText("새 인증 메일을 요청했습니다.", { exact: false }).waitFor();
   await signupOtp.fill("12345678");
@@ -136,9 +145,15 @@ try {
   assert.equal(signupRequests, 1);
   assert.equal(resendRequests, 1);
   assert.deepEqual(verifiedTypes, ["recovery", "signup"]);
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-    "OTP flow should fit a mobile viewport");
-  console.log("PASS: browser UI recovery email handoff, preserved email, 8-digit OTP, resend, password update and login; signup OTP field, focus and resend");
+
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(`${base}/reset-password?type=recovery&token_hash=${recoveryLinkToken}`);
+  await passwordInputs.nth(0).fill(newPassword);
+  await passwordInputs.nth(1).fill(newPassword);
+  await page.getByRole("button", { name: "새 비밀번호 저장" }).click();
+  await page.getByText("비밀번호가 변경되었습니다.", { exact: true }).waitFor();
+  assert.ok(verifiedRecoveryLink, "recovery links should verify their token hash");
+  console.log("PASS: browser UI recovery email handoff, 8-digit OTP, resend, password update and login; signup OTP field, focus and resend; token-hash recovery link and password update");
 } finally {
   await browser.close();
 }

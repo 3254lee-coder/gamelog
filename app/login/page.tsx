@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -46,6 +46,20 @@ export default function LoginPage() {
     if (new URLSearchParams(window.location.search).get("verified") === "1") setMessage("이메일 인증이 완료되었습니다. 로그인해 주세요.");
   }, []);
   const [busy, setBusy] = useState(false);
+  const signupOtpInput = useRef<HTMLInputElement>(null);
+  const signupOtpFocused = useRef(false);
+
+  useEffect(() => {
+    if (!showSignupOtp) {
+      signupOtpFocused.current = false;
+      return;
+    }
+    const input = signupOtpInput.current;
+    if (!busy && input && !signupOtpFocused.current) {
+      signupOtpFocused.current = true;
+      input.focus();
+    }
+  }, [busy, showSignupOtp]);
 
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [privacyRead, setPrivacyRead] = useState(false);
@@ -291,7 +305,7 @@ export default function LoginPage() {
               <p className="break-keep text-sm leading-6 text-[#718573]">{email.trim()} 주소로 받은 최신 인증 메일의 8자리 코드를 입력해 주세요. 코드는 한 번만 사용할 수 있습니다.</p>
               <label className="block">
                 <span className="mb-2 flex items-center gap-2 text-sm font-bold"><Mail size={17} className="text-[#668b6c]" />이메일 인증 코드</span>
-                <input required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} value={signupOtp} onChange={(event) => setSignupOtp(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="8자리 코드" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base tracking-[0.3em] outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
+                <input ref={signupOtpInput} required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} value={signupOtp} onChange={(event) => setSignupOtp(event.target.value.replace(/\D/g, "").slice(0, 8))} placeholder="8자리 코드" disabled={busy} className="min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 py-3.5 text-base tracking-[0.3em] outline-none focus:border-[#668b6c] disabled:opacity-60 sm:text-sm" />
               </label>
               <button type="submit" disabled={busy || signupOtp.length !== 8} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#668b6c] px-5 py-4 text-sm font-bold text-white disabled:opacity-50">{busy ? "확인 중..." : "이메일 인증"}<ArrowRight size={18} /></button>
               <button type="button" disabled={busy} onClick={resendSignupOtp} className="min-h-11 w-full text-sm font-bold text-[#668b6c] underline disabled:opacity-50">인증 메일 다시 보내기</button>
@@ -483,6 +497,8 @@ export default function LoginPage() {
             {!busy && <ArrowRight size={18} />}
           </button>
 
+          </>}
+
           {message && (
             <p
               role="status"
@@ -493,25 +509,26 @@ export default function LoginPage() {
             </p>
           )}
 
-          <div className="mt-6 border-t border-[#edf0e9] pt-5 text-center sm:mt-7 sm:pt-6">
-            <p className="break-keep text-[13px] text-[#829482] sm:text-sm">
-              {isLogin
-                ? "아직 거북이처럼 계정이 없나요?"
-                : "이미 거북이처럼 계정이 있나요?"}
-            </p>
+          {!showSignupOtp && (
+            <div className="mt-6 border-t border-[#edf0e9] pt-5 text-center sm:mt-7 sm:pt-6">
+              <p className="break-keep text-[13px] text-[#829482] sm:text-sm">
+                {isLogin
+                  ? "아직 거북이처럼 계정이 없나요?"
+                  : "이미 거북이처럼 계정이 있나요?"}
+              </p>
 
-            <button
-              type="button"
-              disabled={busy}
-              onClick={switchMode}
-              className="mt-1 inline-flex min-h-11 items-center justify-center px-3 text-sm font-bold text-[#668b6c] hover:underline disabled:opacity-50"
-            >
-              {isLogin
-                ? "회원가입하기"
-                : "로그인하기"}
-            </button>
-          </div>
-          </>}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={switchMode}
+                className="mt-1 inline-flex min-h-11 items-center justify-center px-3 text-sm font-bold text-[#668b6c] hover:underline disabled:opacity-50"
+              >
+                {isLogin
+                  ? "회원가입하기"
+                  : "로그인하기"}
+              </button>
+            </div>
+          )}
         </form>
 
         <div className="mt-6 text-center sm:mt-8">
