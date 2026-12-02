@@ -155,7 +155,7 @@ console.log("PASS: expired recovery OTP is rejected");
 
 const signupLink = await signUp("signup-link-compat");
 const signupLinkSecret = parseEmail(await waitForEmail(signupLink.email)).tokenHash;
-assert.ifError((await signupLink.client.auth.verifyOtp({ email: signupLink.email, token_hash: signupLinkSecret, type: "signup" })).error);
+assert.ifError((await signupLink.client.auth.verifyOtp({ email: signupLink.email, token_hash: signupLinkSecret, type: "email" })).error);
 const signupLinkLogin = await signupLink.client.auth.signInWithPassword({ email: signupLink.email, password: signupLink.password });
 assert.ok(signupLinkLogin.data.session, "email link token hash and OTP verification paths must both confirm signup");
 const linkRecoveryIds = new Set((await listFor(signupLink.email)).map(({ id }) => id));
