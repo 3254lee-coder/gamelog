@@ -66,11 +66,11 @@ psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "create schema recovery_probe; 
 # Supabase CLI normally records applied migration versions in this catalog.
 # The harness applies SQL files directly, so mirror its metadata with synthetic versions.
 psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text primary key, statements text[], name text)"
-psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "insert into supabase_migrations.schema_migrations(version) values ('001'),('002'),('003'),('004'),('005'),('006'),('007'),('008'),('009'),('010'),('011'),('012'),('013')"
+psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "insert into supabase_migrations.schema_migrations(version) values ('001'),('002'),('003'),('004'),('005'),('006'),('007'),('008'),('009'),('010'),('011'),('012'),('013'),('014')"
 # Execute the operator-facing preflight only against this disposable loopback database.
 psql --dbname="$DB_URL" -X -qAt -v ON_ERROR_STOP=1 \
   -f "$root/supabase/migration_preflight.sql" > "$workdir/migration_preflight.json"
-node -e 'const fs=require("node:fs");const assert=require("node:assert/strict");const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));assert.equal(d.format,"like-turtle-migration-preflight-v1");assert.equal(d.storage_protect_delete_definition_re_read,false);assert.ok(d.tables.some(t=>t.schema==="public"&&t.name==="reviews"&&t.present));assert.ok(d.tables.some(t=>t.schema==="storage"&&t.name==="objects"&&t.present));assert.ok(d.migration_rpc_metadata.some(f=>f.name==="lt_deny_pending_auth_update"));assert.deepEqual(d.applied_migration_versions,["001","002","003","004","005","006","007","008","009","010","011","012","013"]);assert.ok(!JSON.stringify(d).includes("synthetic-game"));' \
+node -e 'const fs=require("node:fs");const assert=require("node:assert/strict");const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));assert.equal(d.format,"like-turtle-migration-preflight-v1");assert.equal(d.storage_protect_delete_definition_re_read,false);assert.ok(d.tables.some(t=>t.schema==="public"&&t.name==="reviews"&&t.present));assert.ok(d.tables.some(t=>t.schema==="storage"&&t.name==="objects"&&t.present));assert.ok(d.migration_rpc_metadata.some(f=>f.name==="lt_deny_pending_auth_update"));assert.deepEqual(d.applied_migration_versions,["001","002","003","004","005","006","007","008","009","010","011","012","013","014"]);assert.ok(!JSON.stringify(d).includes("synthetic-game"));' \
   "$workdir/migration_preflight.json"
 psql --dbname="$DB_URL" -X -c "notify pgrst, 'reload schema'"
 sleep 2

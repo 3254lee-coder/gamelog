@@ -410,3 +410,20 @@ assert.ok((await admin.storage.from(gallery).download(B.id+"/keep.png")).data);
 assert.ok((await admin.storage.from(gallery).download(A.id+"/post.png")).error);
 assert.ok((await admin.storage.from(diary).download(A.id+"/growth.png")).error);
 console.log("PASS: real Auth admin deletion, B reply/photo preservation, tombstones, GAMELOG review cascade, personal cleanup and retry.");
+
+// A placeholder must disappear when the last other member in its thread withdraws.
+const oldPlaceholder = ok(await admin.from("tortoise_comments").insert({
+  post_id: cPost.id, author_id: null, nickname: "탈퇴한 회원", content: "탈퇴한 회원의 댓글입니다.",
+}).select().single());
+ok(await B.client.from("tortoise_comments").insert({
+  post_id: cPost.id, parent_id: oldPlaceholder.id, author_id: B.id, nickname: "회원 B", content: "B second reply",
+}));
+const survivingComment = ok(await C.client.from("tortoise_comments").insert({
+  post_id: cPost.id, author_id: C.id, nickname: "회원 C", content: "C remains",
+}).select().single());
+ok(await admin.from("lt_withdrawals").insert({owner_id: B.id}));
+ok(await admin.rpc("lt_prepare_withdrawal", {member: B.id}));
+assert.deepEqual(ok(await admin.from("tortoise_posts").select("id").eq("id", post.id)), []);
+assert.deepEqual(ok(await admin.from("tortoise_comments").select().eq("post_id", cPost.id)), [survivingComment]);
+assert.deepEqual(ok(await admin.from("tortoise_posts").select().eq("id", cPost.id).single()), cPost);
+console.log("PASS: sequential withdrawals prune obsolete anonymized posts and comments while preserving unrelated content.");
