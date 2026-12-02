@@ -40,9 +40,31 @@ async function waitForEmail(email, previousIds = new Set()) {
 }
 
 function parseEmail(message) {
-  const body = [message.Text, message.text, message.HTML, message.html].filter((part) => typeof part === "string").join("\n");
+  const strings = [];
+  const walk = (value, path = "message") => {
+    if (typeof value === "string") strings.push({ path, value });
+    else if (Array.isArray(value)) value.forEach((item, index) => walk(item, `${path}[${index}]`));
+    else if (value && typeof value === "object") {
+      for (const [key, item] of Object.entries(value)) walk(item, `${path}.${key}`);
+    }
+  };
+  walk(message);
+  const body = strings.map(({ value }) => value).join("\n");
   const code = body.match(/One-time code:\s*([0-9]{8})/i)?.[1];
   const tokenHash = body.match(/Token hash:\s*([A-Za-z0-9_-]+)/i)?.[1];
+  if (!code || !tokenHash) {
+    // Keep diagnostics useful without ever printing an address, OTP, token hash, URL, or message body.
+    const safeShape = {
+      rootKeys: Object.keys(message ?? {}).sort(),
+      bodyFieldPaths: strings.map(({ path }) => path).filter((path) => /text|html|body|message/i.test(path)),
+      hasTemplateLabel: /One-time code:/i.test(body),
+      hasEightDigitLabel: /One-time code:\s*[0-9]{8}(?![0-9])/i.test(body),
+      hasOtpLikeRun: /\b[0-9]{6,10}\b/.test(body),
+      hasLinkTokenLabel: /Token hash:/i.test(body),
+      hasConfirmationUrl: /ConfirmationURL|auth\/v1\/verify/i.test(body),
+    };
+    console.error(`Sanitized Mailpit shape: ${JSON.stringify(safeShape)}`);
+  }
   assert.ok(code, "email template must deliver an 8-digit OTP");
   assert.ok(tokenHash, "email template must retain a link-verification token hash");
   return { code, tokenHash };
@@ -144,3 +166,4 @@ assert.ifError((await signupLink.client.auth.updateUser({ password: linkPassword
 assert.ifError((await signupLink.client.auth.signOut()).error);
 assert.ifError((await signupLink.client.auth.signInWithPassword({ email: signupLink.email, password: linkPassword })).error);
 console.log("PASS: signup and password-reset email link token_hash paths remain compatible alongside the 8-digit OTP flows");
+
