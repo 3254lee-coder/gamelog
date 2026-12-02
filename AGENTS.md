@@ -51,16 +51,7 @@
 - CI와 통합 시험은 로컬 loopback Supabase 또는 명시적으로 분리된 비운영 프로젝트의 합성 자료만 사용한다.
 - 운영 스키마, RLS, RPC, trigger, Auth, Storage 및 실제 데이터 변경은 명시적 별도 승인 전 금지한다.
 - Supabase Storage 파일 삭제는 Storage API로만 수행한다. `storage.objects` 직접 DELETE 또는 `storage.allow_delete_query` GUC 설정·우회 금지.
-- 탈퇴 자동 처리는 `WITHDRAWAL_PROCESSING_ENABLED=false`를 유지한다. 자동 탈퇴 활성화는 별도 승인 대상이다.
-- GAMELOG `reviews.user_id`의 Auth FK cascade 및 개인정보 처리 영향을 항상 검토한다.
-- 백업·복구는 개인 정보의 보유·접근·파기까지 포함한다. 실제 운영 백업이나 외부 반출은 별도 승인 대상이다.
-
-## Vercel 및 배포
-
-- 환경 변수의 **이름/설정 여부**만 확인하고 값은 출력하지 않는다.
-- `SUPABASE_SERVICE_ROLE_KEY`는 서버 전용이다. 브라우저·로그·CI artifact·저장소에 노출하지 않는다.
-- Preview는 격리 개발 Supabase를 사용한다. 운영 DB를 대상으로 하는 Preview 파괴 테스트를 하지 않는다.
-- 빌드 로그에서 비밀 값, 개인정보, 실제 사진 URL을 노출하지 않는다.
+- 탈퇴 자동 처리는 `WITHDRAWێ��G����ƭyٌ드 로그에서 비밀 값, 개인정보, 실제 사진 URL을 노출하지 않는다.
 - Vercel production deploy, 운영 변수 수정, 도메인/접근정책 변경은 별도 승인 없이는 금지한다.
 - 롤백은 코드만 되돌린다. DB 변경, Auth 삭제, Storage 파일 삭제는 코드 롤백으로 복구된다고 설명하지 않는다.
 
@@ -102,7 +93,7 @@
 
 ## 2026-12-02 검증 기준
 
-- 개발 HEAD `677df152cf0e2e277160afd30169370ab4bdf54f`, GitHub Actions CI #164 성공. 링크와 범위는 `docs/web-final-audit.md`의 2026-12-02 부록.
-- 정확한 HEAD의 Vercel Preview가 READY이며, 웹 앱 코드가 변경되지 않은 부록의 검증 SHA에서 홈페이지 피드와 공개 합성 게시글 흐름을 확인했다. Preview 환경변수는 `dev/web-readiness`에 한정된 격리 Supabase를 가리키고 Production scope와 분리됨을 값 미출력 조회로 확인했다.
+- 최신 기능·주간 백업 변경 SHA `677df152cf0e2e277160afd30169370ab4bdf54f`은 CI #164 성공. 그 뒤 문서만 갱신한 SHA `e0abd51a4a45a12a6a4f2529731424a39d796d7c`도 CI #165 성공. 현재 상태 및 링크는 `docs/web-final-audit.md`의 2026-12-02 부록.
+- 문서 후속 Preview가 READY이며 앱 코드가 변경되지 않았다. 홈페이지 피드와 공개 합성 게시글 흐름은 이전 앱 동일 SHA에서 브라우저로 확인했다. Preview 환경변수는 `dev/web-readiness`에 한정된 격리 Supabase를 가리키고 Production scope와 분리됨을 값 미출력 조회로 확인했다.
 - 관리형 테스트 Supabase PostgreSQL은 17.12.0.002, 운영 프로젝트의 관리 메타데이터 표시는 17.11.0.003이다. 운영 migration history 조회는 0건을 반환했으며, 이것은 실제 schema 이력이 비었다는 증명이 아니므로 운영 호환성 적합 판정에 사용하지 않는다.
 - 운영 DB 변경, 실제 Auth/Storage 작업, 실제 회원 삭제, 운영 백업, Task Scheduler 등록/활성화, main 병합, Production 배포는 하지 않았다.
