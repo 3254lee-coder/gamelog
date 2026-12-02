@@ -155,13 +155,13 @@ console.log("PASS: expired recovery OTP is rejected");
 
 const signupLink = await signUp("signup-link-compat");
 const signupLinkSecret = parseEmail(await waitForEmail(signupLink.email)).tokenHash;
-assert.ifError((await signupLink.client.auth.verifyOtp({ email: signupLink.email, token_hash: signupLinkSecret, type: "email" })).error);
+assert.ifError((await signupLink.client.auth.verifyOtp({ token_hash: signupLinkSecret, type: "email" })).error);
 const signupLinkLogin = await signupLink.client.auth.signInWithPassword({ email: signupLink.email, password: signupLink.password });
 assert.ok(signupLinkLogin.data.session, "email link token hash and OTP verification paths must both confirm signup");
 const linkRecoveryIds = new Set((await listFor(signupLink.email)).map(({ id }) => id));
 assert.ifError((await signupLink.client.auth.resetPasswordForEmail(signupLink.email, { redirectTo: "http://localhost:3000/reset-password" })).error);
 const linkRecoverySecret = parseEmail(await waitForEmail(signupLink.email, linkRecoveryIds)).tokenHash;
-assert.ifError((await signupLink.client.auth.verifyOtp({ email: signupLink.email, token_hash: linkRecoverySecret, type: "recovery" })).error);
+assert.ifError((await signupLink.client.auth.verifyOtp({ token_hash: linkRecoverySecret, type: "recovery" })).error);
 const linkPassword = `${randomUUID()}Cc!`;
 assert.ifError((await signupLink.client.auth.updateUser({ password: linkPassword })).error);
 assert.ifError((await signupLink.client.auth.signOut()).error);
