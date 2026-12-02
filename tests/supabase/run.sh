@@ -185,6 +185,20 @@ otp_workdir="$(mktemp -d)"
   source <(supabase status -o env)
   set +a
   [[ "$API_URL" == http://127.0.0.1:54321 || "$API_URL" == http://localhost:54321 ]]
+  # Auth can load its built-in templates if Kong's local template endpoint is not ready at Auth startup.
+  # Restart Auth after the stack is healthy so the email tests exercise the configured files.
+  auth_container="$(docker ps --filter 'name=supabase_auth_otp-' --format '{{.Names}}' | head -n1)"
+  [[ -n "$auth_container" ]]
+  docker restart "$auth_container" >/dev/null
+  auth_ready=false
+  for _ in {1..30}; do
+    if node -e 'fetch(`${process.env.API_URL}/auth/v1/settings`, { headers: { apikey: process.env.ANON_KEY } }).then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))'; then
+      auth_ready=true
+      break
+    fi
+    sleep 1
+  done
+  [[ "$auth_ready" == true ]]
   API_URL="$API_URL" ANON_KEY="$ANON_KEY" MAILPIT_URL="http://127.0.0.1:54324" \
     node "$root/tests/supabase/email-otp.mjs"
   supabase stop --no-backup >/dev/null
