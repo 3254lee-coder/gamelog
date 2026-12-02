@@ -5,7 +5,7 @@ param(
   [string]$CredentialPath = "$env:LOCALAPPDATA\LikeTurtle\backup-credentials.xml",
   [int]$MinimumFreeGb = 5,
   [int]$Retries = 3,
-  [ValidateRange(24, 8760)][int]$OverdueAfterHours = 36
+  [ValidateRange(24, 8760)][int]$OverdueAfterHours = 192
 )
 $ErrorActionPreference = 'Stop'
 $logRoot = "$env:LOCALAPPDATA\LikeTurtle\logs"
@@ -48,7 +48,7 @@ function Test-Snapshot([string]$Directory) {
   } catch { return $false }
 }
 
-$mutex = [Threading.Mutex]::new($false, 'Local\LikeTurtleDailyBackup')
+$mutex = [Threading.Mutex]::new($false, 'Local\LikeTurtleWeeklyBackup')
 $hasLock = $false
 try {
   $hasLock = $mutex.WaitOne(0)
@@ -56,7 +56,7 @@ try {
   if (Test-Path $lastRunPath) {
     try {
       $last = Get-Content $lastRunPath -Raw | ConvertFrom-Json
-      if ($last.lastSuccess -and ((Get-Date) - [DateTime]$last.lastSuccess).TotalHours -gt $OverdueAfterHours) { Write-Status "WARNING scheduled daily backup is overdue by more than $OverdueAfterHours hours." }
+      if ($last.lastSuccess -and ((Get-Date) - [DateTime]$last.lastSuccess).TotalHours -gt $OverdueAfterHours) { Write-Status "WARNING scheduled weekly backup is overdue by more than $OverdueAfterHours hours." }
     } catch { Write-Status 'WARNING last-run marker could not be read.' }
   }
   if (-not (Test-Path -LiteralPath $CredentialPath -PathType Leaf)) { throw 'Encrypted credential file is missing.' }
@@ -87,7 +87,7 @@ try {
   $scriptPath = Join-Path $PSScriptRoot 'ops-backup.mjs'
   $success = $false
   for ($attempt = 1; $attempt -le $Retries; $attempt++) {
-    Write-Status "START attempt=$attempt scheduled-daily snapshot exporter."
+    Write-Status "START attempt=$attempt scheduled-weekly snapshot exporter."
     & node $scriptPath --execute --project-ref $ProjectRef --confirm-project-ref $ProjectRef *> (Join-Path $logRoot "attempt-$attempt.log")
     $exitCode = $LASTEXITCODE
     $candidate = Get-ChildItem -LiteralPath $BackupRoot -Directory -Filter "lt-backup-*$ProjectRef" -ErrorAction SilentlyContinue |
@@ -102,7 +102,7 @@ try {
     Write-Status "FAILURE attempt=$attempt exit=$exitCode snapshotIntegrity=not-verified."
     if ($attempt -lt $Retries) { Start-Sleep -Seconds ([Math]::Min(30 * [Math]::Pow(2, $attempt - 1), 300)) }
   }
-  if (-not $success) { throw 'Daily snapshot failed after configured retries; inspect local attempt logs.' }
+  if (-not $success) { throw 'Weekly snapshot failed after configured retries; inspect local attempt logs.' }
 } catch {
   Write-Status "ERROR category=$($_.Exception.GetType().Name); message=$($_.Exception.Message)"
   exit 1
