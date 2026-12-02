@@ -1,0 +1,29 @@
+name: Isolated release rehearsal
+on:
+  push:
+    branches: [dev/web-readiness]
+    paths:
+      - '.github/workflows/release-rehearsal.yml'
+      - 'tests/release-preflight/**'
+      - 'supabase/migrations/**'
+permissions:
+  contents: read
+jobs:
+  release-rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - run: pnpm install --frozen-lockfile --config.node-linker=hoisted
+      - run: bash tests/release-preflight/run.sh
