@@ -33,6 +33,7 @@ import {SafetyActions,useSafety} from "@/components/member-safety";
 import PostAuthor from "@/components/post-author";
 import CommunityComments from "@/components/community-comments";
 import { PostNoticeControl } from "@/components/community-notices";
+import { usePostImageUrls } from "@/lib/post-image-urls";
 
 type Category = "free" | "tips" | "question";
 
@@ -96,6 +97,7 @@ export default function CommunityPostPage() {
   const newImagesRef = useRef<NewImage[]>([]);
 
   const [post, setPost] = useState<Post | null>(null);
+  const imageUrls = usePostImageUrls(supabase, post?.image_paths ?? []);
   const [user, setUser] = useState<User | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -346,11 +348,7 @@ export default function CommunityPostPage() {
   }, [postId, supabase, viewerId]);
 
   function getImageUrl(path: string) {
-    if (!supabase) return "";
-
-    return supabase.storage
-      .from(BUCKET)
-      .getPublicUrl(path).data.publicUrl;
+    return imageUrls[path] ?? "";
   }
 
   async function verifyDeletePermission(
@@ -660,6 +658,7 @@ export default function CommunityPostPage() {
           .from(BUCKET)
           .upload(path, item.file, {
             contentType: item.file.type,
+            cacheControl: "60",
             upsert: false,
           });
 
@@ -1114,13 +1113,15 @@ export default function CommunityPostPage() {
                               key={`${path}-${index}`}
                               className="relative aspect-square overflow-hidden rounded-2xl bg-[#eef3ea]"
                             >
-                              <Image
-                                src={getImageUrl(path)}
-                                alt={`기존 사진 ${index + 1}`}
-                                fill
-                                unoptimized
-                                className="object-cover"
-                              />
+                              {getImageUrl(path) && (
+                                <Image
+                                  src={getImageUrl(path)}
+                                  alt={`기존 사진 ${index + 1}`}
+                                  fill
+                                  unoptimized
+                                  className="object-cover"
+                                />
+                              )}
 
                               <button
                                 type="button"
@@ -1361,7 +1362,7 @@ export default function CommunityPostPage() {
                     <div className="grid min-w-0 gap-3 sm:grid-cols-2 sm:gap-4">
                       {post.image_paths.map(
                         (path, index) => (
-                          <a
+                          getImageUrl(path) ? <a
                             key={`${path}-${index}`}
                             href={getImageUrl(path)}
                             target="_blank"
@@ -1379,7 +1380,7 @@ export default function CommunityPostPage() {
                                 className="object-contain"
                               />
                             </div>
-                          </a>
+                          </a> : null
                         )
                       )}
                     </div>

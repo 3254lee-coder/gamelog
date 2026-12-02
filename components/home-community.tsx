@@ -82,16 +82,36 @@ export default function HomeCommunity() {
 
     async function load() {
       try {
-        const result = await db!.rpc(
-          "get_tortoise_home_posts"
-        );
+        // Use the same public browse RPC as /community. Some isolated and
+        // newly provisioned Supabase projects intentionally do not have the
+        // legacy home-only RPC, while this RPC already provides the exact
+        // seven-day popularity and newest-first modes used here.
+        const [latestResult, popularResult] = await Promise.all([
+          db!.rpc("browse_tortoise_posts", {
+            p_category: "all",
+            p_query: "",
+            p_sort: "newest",
+            p_page: 1,
+            p_page_size: 5,
+            p_recent_only: false,
+            p_photos_only: false,
+          }),
+          db!.rpc("browse_tortoise_posts", {
+            p_category: "all",
+            p_query: "",
+            p_sort: "popular",
+            p_page: 1,
+            p_page_size: 5,
+            p_recent_only: true,
+            p_photos_only: false,
+          }),
+        ]);
 
-        if (result.error) throw result.error;
+        if (latestResult.error) throw latestResult.error;
+        if (popularResult.error) throw popularResult.error;
 
-        const data = result.data as HomePosts;
-
-        const latest = data?.latest ?? [];
-        const popular = data?.popular ?? [];
+        const latest = (latestResult.data ?? []) as Post[];
+        const popular = (popularResult.data ?? []) as Post[];
 
         const ids = Array.from(
           new Set(

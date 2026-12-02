@@ -212,6 +212,7 @@ export default function CommunityWritePage() {
           .from(BUCKET)
           .upload(path, image.file, {
             contentType: image.file.type,
+            cacheControl: "60",
             upsert: false,
           });
 

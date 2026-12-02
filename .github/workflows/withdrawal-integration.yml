@@ -5,6 +5,9 @@ on:
     paths:
       - '.github/workflows/withdrawal-integration.yml'
       - 'tests/supabase/**'
+      - 'app/community/**'
+      - 'components/home-community.tsx'
+      - 'lib/post-image-urls.ts'
       - 'tests/ops-backup-retention.test.mjs'
       - 'scripts/ops-backup.mjs'
       - 'scripts/ops-restore.mjs'

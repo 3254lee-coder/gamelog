@@ -1,5 +1,10 @@
 
 -- Disposable local test project only. Auth and Storage are supplied by Supabase.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values
+  ('tortoise-post-images','tortoise-post-images',false,5242880,array['image/jpeg','image/png','image/webp']),
+  ('tortoise-growth-photos','tortoise-growth-photos',false,5242880,array['image/jpeg','image/png','image/webp'])
+on conflict(id) do update set public=excluded.public,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
 create table public.tortoise_posts(id uuid primary key default gen_random_uuid(),author_id uuid not null references auth.users,title text not null,content text not null,image_paths text[] not null default '{}');
 create table public.tortoise_comments(id uuid primary key default gen_random_uuid(),post_id uuid not null references public.tortoise_posts on delete cascade,parent_id uuid references public.tortoise_comments on delete cascade,author_id uuid references auth.users,nickname text not null,content text not null);
 create table public.reviews(id uuid primary key default gen_random_uuid(),user_id uuid not null references auth.users(id) on delete cascade,game_id text not null,score numeric(3,1) not null,title text not null,body text not null,created_at timestamptz not null default now(),updated_at timestamptz not null default now(),constraint reviews_user_id_game_id_key unique(user_id,game_id),constraint reviews_body_check check(char_length(trim(body)) between 10 and 5000));
@@ -142,230 +147,77 @@ grant select,insert,update,delete on public.tortoises to authenticated;
 
 alter table public.tortoise_growth_records enable row level security;
 create policy growth_select_own on public.tortoise_growth_records for select to authenticated using(user_id=auth.uid());
-create policy own_growth_insert on public.tortoise_growth_records for insert to authenticated with check(user_id=auth.uid());
-create policy own_growth_update on public.tortoise_growth_records for update to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
-create policy own_growth_delete on public.tortoise_growth_records for delete to authenticated using(user_id=auth.uid());
-grant select,insert,update,delete on public.tortoise_growth_records to authenticated;
+create policy own_growth_insert on public.tortoise_growth_records for insert to authenticated with check(user_id=aut×yÚÚ$z{-®éÜj×œÙ]
+ØCB–ÖÈ‰TWÕT“ˆOH‹ËÌLËŒŒŒNMÌŒH‰TWÕT“ˆOH‹ËÛØØ[ÜİMÌŒHWCB–ÖÈ‰—ÕT“ˆOH
+LËŒŒŒNMÌŒ‹ÜÜİÜ™\È‰—ÕT“ˆOH
+ØØ[ÜİMÌŒ‹ÜÜİÜ™\ÈWCB™^ÜTÕĞQRS—ÒQH‰
+›ÙHYH	Ü›ØÙ\ÜËœİİ]Üš]J™\]Z\™J››ÙN˜Ü\ÈŠKœ˜[™ÛUURQ
 
-create policy growth_photos_select_own on storage.objects for select to authenticated
-  using(bucket_id='tortoise-growth-photos' and (storage.foldername(name))[1]=(select auth.uid())::text);
-create policy tortoise_images_member_select on storage.objects for select to authenticated
-  using(bucket_id='tortoise-post-images' and owner_id=(select auth.uid())::text);
-create policy fixture_owner_update on storage.objects for update to authenticated
-  using(owner_id=(select auth.uid())::text)
-  with check(owner_id=(select auth.uid())::text and (storage.foldername(name))[1]=(select auth.uid())::text);
-create policy fixture_owner_delete on storage.objects for delete to authenticated using(owner_id=(select auth.uid())::text);
+JIÊHƒB™^ÜÒUUĞSÕÓP”ÕÓ‘WÒÑVOH‰
+›ÙHYH	Ü›ØÙ\ÜËœİİ]Üš]J™\]Z\™J››ÙN˜Ü\ÈŠKœ˜[™ÛP]\ÊÌŠKÔİš[™Ê˜˜\ÙMŠJIÊHƒB™^ÜÒUUĞSÕÓP”ÕÓ‘WÔUH‰ÛÜšÙ\‹İÚ]˜]Ø[]ÛXœİÛ™\ËšœÛÛ›ƒB™^ÜÒUUĞSÕÓP”ÕÓ‘WÒPQÔUH‰ÛÜšÙ\‹İÚ]˜]Ø[]ÛXœİÛ™\ËšXYšœÛÛˆƒB™^ÜÒUUĞSÕÓP”ÕÓ‘WÔĞÓÔOH˜X˜ÙY™ÚZšÛ[›Ü\œİƒB™^ÜÒUUĞSÔ‘TVWÑ’VT‘OH‰ÛÜšÙ\‹İÚ]˜]Ø[\™\^KYš^\™KšœÛÛˆƒBƒBœÜ[KY›˜[YOH‰—ÕT“ˆV]ˆÓ—ÑT”“Ô—ÔÕÔLHYˆ‰›Ûİİ\İËÜİ\X˜\ÙKÙš^\™KœÜ[ƒB˜\Wİ\İÛZYÜ˜][ÛœÊ
+HÃBˆ›Üˆš[H[ˆ‰›Ûİ‹Üİ\X˜\ÙKÛZYÜ˜][ÛœËÊ‹œÜ[ÈÃBˆYˆÖÈ‰
+˜\Ù[˜[YH‰š[HŠHˆOHŒWÛ[Ù\˜][Û‹œÜ[ˆWNÈ[ƒBˆØØ[Ş[]X×Ùš[OH‰ÛÜšÙ\‹ÌWÛ[Ù\˜][Û‹œŞ[]XË‰
+›ÙHYH	Ü›ØÙ\ÜËœİİ]Üš]J™\]Z\™J››ÙN˜Ü\ÈŠKœ˜[™ÛUURQ
 
-create function public.browse_tortoise_posts(
-  p_category text,p_query text,p_sort text,p_page integer,p_page_size integer,
-  p_recent_only boolean,p_photos_only boolean
-) returns table(
-  id uuid,category text,title text,content text,author_id uuid,image_paths text[],
-  view_count bigint,created_at timestamptz,updated_at timestamptz,
-  like_count bigint,comment_count bigint,total_count bigint
-) language sql stable set search_path='' as $$
-  with filtered as (
-    select p.id,p.category,p.title,p.content,p.author_id,p.image_paths,p.view_count,p.created_at,p.updated_at,
-      (select count(*) from public.tortoise_post_likes l where l.post_id=p.id)::bigint as likes,
-      (select count(*) from public.tortoise_comments c where c.post_id=p.id)::bigint as comments
-    from public.tortoise_posts p
-    where (p_category='all' or p.category=p_category)
-      and (coalesce(p_query,'')='' or p.title ilike '%'||p_query||'%' or p.content ilike '%'||p_query||'%')
-      and (not coalesce(p_recent_only,false) or p.created_at>=now()-interval '7 days')
-      and (not coalesce(p_photos_only,false) or cardinality(p.image_paths)>0)
-  )
-  select f.id,f.category,f.title,f.content,f.author_id,f.image_paths,f.view_count,f.created_at,f.updated_at,
-    f.likes,f.comments,count(*) over()::bigint
-  from filtered f
-  order by
-    case when p_sort='popular' then f.likes end desc nulls last,
-    case when p_sort='views' then f.view_count end desc nulls last,
-    case when p_sort='oldest' then f.created_at end asc nulls last,
-    case when p_sort not in ('popular','views','oldest') then f.created_at end desc nulls last
-  limit greatest(coalesce(p_page_size,20),1)
-  offset greatest(coalesce(p_page,1)-1,0)*greatest(coalesce(p_page_size,20),1)
-$$;
-grant execute on function public.browse_tortoise_posts(text,text,text,integer,integer,boolean,boolean) to anon,authenticated;
-
-create function public.get_tortoise_post_authors(p_post_ids uuid[])
-returns table(post_id uuid,nickname text)
-language sql stable security definer set search_path='' as $$
-  select p.id,coalesce(u.raw_user_meta_data->>'nickname','íšŒì›')
-  from public.tortoise_posts p join auth.users u on u.id=p.author_id
-  where p.id=any(p_post_ids)
-$$;
-grant execute on function public.get_tortoise_post_authors(uuid[]) to anon,authenticated;
-
-create function public.increment_tortoise_post_view(target_post_id uuid)
-returns bigint language plpgsql security definer set search_path='' as $$
-declare views bigint;
-begin
-  update public.tortoise_posts set view_count=view_count+1 where id=target_post_id returning view_count into views;
-  return views;
-end;
-$$;
-grant execute on function public.increment_tortoise_post_view(uuid) to anon,authenticated;
-
-
--- Exact production validate_tortoise_reply function definition supplied by the
--- user from a read-only production catalog query. Runs in disposable Supabase only.
-create or replace function public.validate_tortoise_reply()
-returns trigger
-language plpgsql
-security definer
-set search_path to ''
-as $function$
-declare
-  parent_post uuid;
-  parent_parent uuid;
-begin
-  if tg_op = 'UPDATE' then
-    if new.parent_id is distinct from old.parent_id
-       or new.post_id is distinct from old.post_id then
-      raise exception 'ëŒ“ê¸€ì˜ ì—°ê²° ê´€ê³„ëŠ” ë³€ê²½í•  ìˆ˜ ì—†ìŠµë‹ˆë‹¤.';
-    end if;
-
-    return new;
-  end if;
-
-  if new.parent_id is null then
-    return new;
-  end if;
-
-  select post_id, parent_id
-  into parent_post, parent_parent
-  from public.tortoise_comments
-  where id = new.parent_id;
-
-  if not found then
-    raise exception 'ì›ëŒ“ê¸€ì´ ì¡´ì¬í•˜ì§€ ì•ŠìŠµë‹ˆë‹¤.';
-  end if;
-
-  if parent_post is distinct from new.post_id then
-    raise exception 'ê°™ì€ ê²Œì‹œê¸€ì—ë§Œ ë‹µê¸€ì„ ì‘ì„±í•  ìˆ˜ ìˆìŠµë‹ˆë‹¤.';
-  end if;
-
-  if parent_parent is not null then
-    raise exception 'ëŒ€ëŒ“ê¸€ì€ 1ë‹¨ê³„ê¹Œì§€ë§Œ ì‘ì„±í•  ìˆ˜ ìˆìŠµë‹ˆë‹¤.';
-  end if;
-
-  return new;
-end;
-$function$;
-
-create trigger validate_tortoise_reply_trigger
-before insert or update on public.tortoise_comments
-for each row execute function public.validate_tortoise_reply();
-
--- Production AFTER INSERT notification trigger. Keep this fixture aligned with
--- the operational definition so tests exercise the real automatic flow.
-create or replace function public.create_tortoise_notification()
-returns trigger
-language plpgsql
-security definer
-set search_path to ''
-as $notification$
-declare
-  post_owner uuid;
-  parent_owner uuid;
-  current_title text;
-begin
-  if new.author_id is null then return new; end if;
-
-  select author_id,title into post_owner,current_title
-  from public.tortoise_posts where id=new.post_id;
-
-  if new.parent_id is not null then
-    select author_id into parent_owner
-    from public.tortoise_comments where id=new.parent_id;
-    if parent_owner is not null and parent_owner<>new.author_id then
-      insert into public.tortoise_notifications(recipient_id,post_id,comment_id,kind,post_title)
-      values(parent_owner,new.post_id,new.id,'reply',current_title)
-      on conflict(recipient_id,comment_id) do nothing;
-    end if;
-  end if;
-
-  if post_owner is not null and post_owner<>new.author_id then
-    insert into public.tortoise_notifications(recipient_id,post_id,comment_id,kind,post_title)
-    values(post_owner,new.post_id,new.id,'comment',current_title)
-    on conflict(recipient_id,comment_id) do nothing;
-  end if;
-  return new;
-end;
-$notification$;
-
-create trigger create_tortoise_notification_trigger
-after insert on public.tortoise_comments
-for each row execute function public.create_tortoise_notification();
-
--- Test-only dashboard RPC contract with the same role check and JSON keys as
--- production. The fixture contains generated test accounts only.
-create or replace function public.get_tortoise_admin_dashboard()
-returns jsonb
-language plpgsql
-security definer
-set search_path to ''
-as $dashboard$
-declare
-  today_kst date := (now() at time zone 'Asia/Seoul')::date;
-  result jsonb;
-begin
-  if not (select public.lt_test_is_admin()) then
-    raise exception 'ê´€ë¦¬ì ê¶Œí•œì´ í•„ìš”í•©ë‹ˆë‹¤.' using errcode='42501';
-  end if;
-
-  select jsonb_build_object(
-    'members',(select count(*) from auth.users),
-    'members_today',(select count(*) from auth.users where (created_at at time zone 'Asia/Seoul')::date=today_kst),
-    'members_week',(select count(*) from auth.users where (created_at at time zone 'Asia/Seoul')::date between today_kst-6 and today_kst),
-    'posts',(select count(*) from public.tortoise_posts),
-    'comments',(select count(*) from public.tortoise_comments),
-    'replies',(select count(*) from public.tortoise_comments where parent_id is not null),
-    'likes',(select count(*) from public.tortoise_post_likes),
-    'turtles',(select count(*) from public.tortoises),
-    'growth_records',(select count(*) from public.tortoise_growth_records),
-    'notices',(select count(*) from public.tortoise_pinned_posts),
-    'recent_members',(
-      select coalesce(jsonb_agg(to_jsonb(m) order by m.created_at desc),'[]'::jsonb)
-      from (
-        select coalesce(nullif(raw_user_meta_data->>'nickname',''),nullif(raw_user_meta_data->>'display_name',''),nullif(raw_user_meta_data->>'name',''),'íšŒì›') as nickname,
-          created_at,last_sign_in_at
-        from auth.users order by created_at desc limit 50
-      ) m
-    ),
-    'recent_posts',(
-      select coalesce(jsonb_agg(to_jsonb(p) order by p.created_at desc),'[]'::jsonb)
-      from (select id,title,category,view_count,created_at from public.tortoise_posts order by created_at desc limit 20) p
-    ),
-    'recent_comments',(
-      select coalesce(jsonb_agg(to_jsonb(c) order by c.created_at desc),'[]'::jsonb)
-      from (
-        select c.id,c.post_id,c.parent_id,c.nickname,left(c.content,200) as content,c.created_at,p.title as post_title
-        from public.tortoise_comments c join public.tortoise_posts p on p.id=c.post_id
-        order by c.created_at desc limit 20
-      ) c
-    ),
-    'pinned_posts',(
-      select coalesce(jsonb_agg(to_jsonb(n) order by n.pinned_at desc),'[]'::jsonb)
-      from (
-        select p.id,p.title,pin.pinned_at
-        from public.tortoise_pinned_posts pin join public.tortoise_posts p on p.id=pin.post_id
-        order by pin.pinned_at desc limit 50
-      ) n
-    ),
-    'daily_activity',(
-      select coalesce(jsonb_agg(jsonb_build_object(
-        'date',days.day::date,
-        'members',(select count(*) from auth.users u where (u.created_at at time zone 'Asia/Seoul')::date=days.day::date),
-        'posts',(select count(*) from public.tortoise_posts p where (p.created_at at time zone 'Asia/Seoul')::date=days.day::date),
-        'comments',(select count(*) from public.tortoise_comments c where (c.created_at at time zone 'Asia/Seoul')::date=days.day::date)
-      ) order by days.day),'[]'::jsonb)
-      from generate_series((today_kst-6)::timestamp,today_kst::timestamp,interval '1 day') days(day)
-    )
-  ) into result;
-
-  return result;
-end;
-$dashboard$;
-revoke all on function public.get_tortoise_admin_dashboard() from public,anon;
-grant execute on function public.get_tortoise_admin_dashboard() to authenticated;
+JIÊKœÜ[ƒBˆ›ÙH‰›Ûİİ\İËÜİ\X˜\ÙKÜØ[š]^™KXYZ[‹[ZYÜ˜][Û‹›ZœÈˆ‰š[Hˆ‰Ş[]X×Ùš[Hˆ‰TÕĞQRS—ÒQƒBˆÜ[KY›˜[YOH‰—ÕT“ˆV]ˆÓ—ÑT”“Ô—ÔÕÔLHYˆ‰Ş[]X×Ùš[HƒBˆ[ÙCBˆÜ[KY›˜[YOH‰—ÕT“ˆV]ˆÓ—ÑT”“Ô—ÔÕÔLHYˆ‰š[HƒBˆšCBˆÛ™CBŸCB˜\Wİ\İÛZYÜ˜][ÛœÃBœÜ[KY›˜[YOH‰—ÕT“ˆV]ˆÓ—ÑT”“Ô—ÔÕÔLHXÈ˜Ü™X]HØÚ[XH™XÛİ™\WÜ›Ø™NÈÜ™X]HX›H™XÛİ™\WÜ›Ø™KœŞ[]X×Ü™XÛÜ™ÊY]ZYš[X\HÙ^K^[ØYœÛÛ˜ˆ›İ[
+HƒBˆÈİ\X˜\ÙHÓH›Ü›X[H™XÛÜ™È\YYZYÜ˜][Ûˆ™\œÚ[ÛœÈ[ˆ\ÈØ][ÙËƒBˆÈH\›™\ÜÈ\Y\ÈÔSš[\È\™XİKÛÈZ\œ›Üˆ]ÈY]Y]HÚ]Ş[]XÈ™\œÚ[ÛœËƒBœÜ[KY›˜[YOH‰—ÕT“ˆV]ˆÓ—ÑT”“Ô—ÔÕÔLHXÈ˜Ü™X]HØÚ[XHİ\X˜\ÙWÛZYÜ˜][ÛœÎÈÜ™X]HX›Hİ\X˜\ÙWÛZYÜ˜][ÛœËœØÚ[XWÛZYÜ˜][ÛœÊ™\œÚ[Ûˆ^š[X\HÙ^Kİ][Y[È^×K˜[YH^
+HƒBœÜ[KY›˜[YOH‰—ÕT“ˆV]ˆÓ—ÑT”“Ô—ÔÕÔLHXÈš[œÙ\[Èİ\X˜\ÙWÛZYÜ˜][ÛœËœØÚ[XWÛZYÜ˜][ÛœÊ™\œÚ[ÛŠH˜[Y\È
+	ÌIÊK
+	Ì‰ÊK
+	ÌÉÊK
+	Ì	ÊK
+	ÌIÊK
+	Ì‰ÊK
+	ÌÉÊK
+	Ì	ÊK
+	ÌIÊK
+	ÌL	ÊK
+	ÌLIÊK
+	ÌL‰ÊK
+	ÌLÉÊHƒBˆÈ^Xİ]HHÜ\˜]Ü‹Y˜XÚ[™È™Y›YÚÛ›HYØZ[œİ\È\ÜÜØX›HÛÜ˜XÚÈ]X˜\ÙKƒBœÜ[KY›˜[YOH‰—ÕT“ˆV\P]]ˆÓ—ÑT”“Ô—ÔÕÔLHBˆYˆ‰›ÛİÜİ\X˜\ÙKÛZYÜ˜][Û—Ü™Y›YÚœÜ[ˆˆ‰ÛÜšÙ\‹ÛZYÜ˜][Û—Ü™Y›YÚšœÛÛˆƒB››ÙHYH	ØÛÛœİœÏ\™\]Z\™J››ÙN™œÈŠNØÛÛœİ\ÜÙ\\™\]Z\™J››ÙN˜\ÜÙ\ÜİšXİŠNØÛÛœİR”ÓÓ‹œ\œÙJœËœ™XYš[TŞ[˜Ê›ØÙ\ÜË˜\™İ–ÌWK]ŠJNØ\ÜÙ\™\]X[
+™›Ü›X]›ZÙK]\K[ZYÜ˜][Û‹\™Y›YÚ]ŒHŠNØ\ÜÙ\™\]X[
+œİÜ˜YÙWÜ›İXİÙ[]WÙYš[š][Û—Ü™WÜ™XY˜[ÙJNØ\ÜÙ\›ÚÊX›\ËœÛÛYJOœØÚ[XOOOHœX›XÈ‰‰›˜[YOOOHœ™]šY]ÜÈ‰‰œ™\Ù[
+JNØ\ÜÙ\›ÚÊX›\ËœÛÛYJOœØÚ[XOOOHœİÜ˜YÙH‰‰›˜[YOOOH›Øš™XİÈ‰‰œ™\Ù[
+JNØ\ÜÙ\›ÚÊ›ZYÜ˜][Û—Üœ×ÛY]Y]KœÛÛYJO™‹›˜[YOOOH›Ù[WÜ[™[™×Ø]]İ\]HŠJNØ\ÜÙ\™Y\\]X[
+˜\YYÛZYÜ˜][Û—İ™\œÚ[ÛœËÈŒH‹Œˆ‹ŒÈ‹Œ‹ŒH‹Œˆ‹ŒÈ‹Œ‹ŒH‹ŒL‹ŒLH‹ŒLˆ‹ŒLÈ—JNØ\ÜÙ\›ÚÊR”ÓÓ‹œİš[™ÚYJ
+Kš[˜ÛY\ÊœŞ[]XËYØ[YHŠJNÉÈBˆ‰ÛÜšÙ\‹ÛZYÜ˜][Û—Ü™Y›YÚšœÛÛˆƒBœÜ[KY›˜[YOH‰—ÕT“ˆVXÈ››İYHÜœİ	Ü™[ØYØÚ[XIÈƒBœÛY\ƒBˆÈÛÛ\[HHØ[YHœ›İÜÙ\ˆÛÛ™šYİ\˜][Ûˆ\ÙYHH\XØ][Û‹Ú]\ÈİXÚÉÜÈX›XÈÙ^KƒBŠÙ‰›Ûİˆ	‰ˆ‘VÔP“P×ÔÕTPTÑWÕT“H‰TWÕT“ˆ‘VÔP“P×ÔÕTPTÑWĞS“Ó—ÒÑVOH‰S“Ó—ÒÑVHˆ‘VÔP“P×ÓQSP‘T—ÔĞQ‘UO]YH‘VÔP“P×ÕT•WĞQRS—ÕRQH‰TÕĞQRS—ÒQˆœHZ[	‰ˆœH^XÈØÈK[›Ñ[Z]
+CB›ZÙ\ˆ\‰ÛÜšÙ\‹ÛÜËX˜XÚİ\ƒBŠÙ‰›Ûİˆ	‰ˆ^Ü‘VÔP“P×ÔÕTPTÑWÕT“H‰TWÕT“ˆ‘VÔP“P×ÕT•WĞQRS—ÕRQH‰TÕĞQRS—ÒQˆÕTPTÑWÔÑT•’PÑWÔ“ÓWÒÑVOH‰ÑT•’PÑWÔ“ÓWÒÑVHˆÒUUĞSÕÓP”ÕÓ‘WÔUH‰ÒUUĞSÕÓP”ÕÓ‘WÔUˆÒUUĞSÕÓP”ÕÓ‘WÒPQÔUH‰ÒUUĞSÕÓP”ÕÓ‘WÒPQÔUˆÒUUĞSÕÓP”ÕÓ‘WÒÑVOH‰ÒUUĞSÕÓP”ÕÓ‘WÒÑVHˆÒUUĞSÕÓP”ÕÓ‘WÔĞÓÔOH‰ÒUUĞSÕÓP”ÕÓ‘WÔĞÓÔHˆPÒÕTÔ“ÓÕH‰ÛÜšÙ\‹ÛÜËX˜XÚİ\ˆÒUUĞSÔ“ĞÑTÔÒS‘×ÑSP“Q]YH	‰ˆ^XÈ›ÙH›ÙWÛ[Ù[\ËÛ™^Ù\İØš[‹Û™^İ\RLËŒŒŒH\ÌŒN
+Hˆ‰ÛÜšÙ\‹İÙX‹›ÙÈˆ‰ŒH	ƒBÙX—ÜYICB™›Üˆ][\[ˆÌK‹NÈÃBˆYˆİ\›YœÔÈ‹ËÌLËŒŒŒNŒÌŒNÛÙÚ[ˆ[ÈÙ]‹Û[È[ˆœ™XZÎÈšCBˆÛY\CB™Û™CBTWÕT“H‰TWÕT“ˆÑT•’PÑWÔ“ÓWÒÑVOH‰ÑT•’PÑWÔ“ÓWÒÑVHˆ›ÙH‰›Ûİİ\İËÜİ\X˜\ÙKÜİÜ˜YÙK\›İXİ[Û‹›ZœÈˆ™\\™CBœÜ[KY›˜[YOH‰—ÕT“ˆV]ˆÓ—ÑT”“Ô—ÔÕÔLHXÈ‘È	›Ø™W	‘QÒSˆ‘QÒSˆSUH”“ÓHİÜ˜YÙK›Øš™XİÈÒT‘HXÚÙ]ÚYIÜİÜ˜YÙK\›İXİ\›Ø™IÈS‘˜[YOIÜİÜ˜YÙK\›İXİ\›Ø™KÙ\™XİY[]K	ÎÈRTÑHVÑTSÓˆ	Ù\™XİÔS[][Ûˆ[™^XİYHİXØÙYYY	ÎÈVÑTSÓˆÒSˆÔSÕUH	ÍLIÈSˆRTÑH“ÕPÑH	ÔTÔÎˆİÜ˜YÙKœ›İXİÙ[]H[šYY\™XİÔS[][Û‰ÎÈS‘ÈS‘	›Ø™W	ÈƒBTWÕT“H‰TWÕT“ˆÑT•’PÑWÔ“ÓWÒÑVOH‰ÑT•’PÑWÔ“ÓWÒÑVHˆ›ÙH‰›Ûİİ\İËÜİ\X˜\ÙKÜİÜ˜YÙK\›İXİ[Û‹›ZœÈˆÛX[\BšYˆH›ÙH‰›Ûİİ\İËÜİ\X˜\ÙKÛ]™K›ZœÈÈ[ƒBˆØ]‰ÛÜšÙ\‹İÙX‹›ÙÈƒBˆ^]CB™šCB››ÙH‰›Ûİİ\İËÜİ\X˜\ÙKØXØÛİ[Xœ›İÜÙ\‹›ZœÈƒB››ÙHK]\İ‰›Ûİİ\İËİÚ]˜]Ø[\[›™\‹\İ›ZœÈƒB››ÙHK]\İ‰›Ûİİ\İËİÚ]˜]Ø[]ÛXœİÛ™\Ë\İ›ZœÈƒB››ÙHK]\İ‰›Ûİİ\İËÛÜËX˜XÚİ\\™][[Û‹\İ›ZœÈƒBƒBˆÈœ™YK]Y\ˆ™XÛİ™\H™ZX\œØ[ˆÛ›HŞ[]XÈ]H[ˆ\[Y\˜[ØØ[›Ú™XİËƒB›ZÙ\ˆ\‰ÛÜšÙ\‹Ü™XÛİ™\KX˜XÚİ\ƒBœÜ[KY›˜[YOH‰—ÕT“ˆV]ˆÓ—ÑT”“Ô—ÔÕÔLHXÈBˆš[œÙ\[È™XÛİ™\WÜ›Ø™KœŞ[]X×Ü™XÛÜ™È˜[Y\È
+	ÌLLLLLLLKLLLLKMLLKNLLKLLLLLLLLLLLLIË	Ş×›X™[—œŞ[]XÈ™\İÜ™H™ZX\œØ[ŸIÎšœÛÛ˜ŠHƒBœİ\X˜\ÙHˆ[\K\ØÚ[XH™XÛİ™\WÜ›Ø™HKYš[H‰ÛÜšÙ\‹Ü™XÛİ™\KX˜XÚİ\ÜØÚ[XKœÜ[ƒBœİ\X˜\ÙHˆ[\KY]K[Û›HK\ØÚ[XH™XÛİ™\WÜ›Ø™HKYš[H‰ÛÜšÙ\‹Ü™XÛİ™\KX˜XÚİ\Ù]KœÜ[ƒBTWÕT“H‰TWÕT“ˆS“Ó—ÒÑVOH‰S“Ó—ÒÑVHˆÑT•’PÑWÔ“ÓWÒÑVOH‰ÑT•’PÑWÔ“ÓWÒÑVHˆBˆPÒÕTÑTH‰ÛÜšÙ\‹Ü™XÛİ™\KX˜XÚİ\ˆ›ÙH‰›Ûİİ\İËÜİ\X˜\ÙKØ˜XÚİ\\™\İÜ™K›ZœÈˆ^ÜB›ZÙ\ˆ\‰ÛÜšÙ\‹ÛÜËX˜XÚİ\ƒBTWÕT“H‰TWÕT“ˆÑT•’PÑWÔ“ÓWÒÑVOH‰ÑT•’PÑWÔ“ÓWÒÑVHˆÒUUĞSÕÓP”ÕÓ‘WÔĞÓÔOH‰ÒUUĞSÕÓP”ÕÓ‘WÔĞÓÔHˆ›ÙH‰›Ûİİ\İËÜİ\X˜\ÙKÜ™\\™K]ÛXœİÛ™K\Û˜\Úİ›ZœÈˆ™\\™CBTWÕT“H‰TWÕT“ˆÕTPTÑWÕT“H‰TWÕT“ˆÑT•’PÑWÔ“ÓWÒÑVOH‰ÑT•’PÑWÔ“ÓWÒÑVHˆBˆÕTPTÑWÔÑT•’PÑWÔ“ÓWÒÑVOH‰ÑT•’PÑWÔ“ÓWÒÑVHˆÕTPTÑWÑ—ÕT“H‰—ÕT“ˆBˆPÒÕTÔ“ÓÕH‰ÛÜšÙ\‹ÛÜËX˜XÚİ\ˆĞPÒÕTÑĞÒÑT—ĞÓQS•]YHBˆ›ÙH‰›ÛİÜØÜš\ËÛÜËX˜XÚİ\›ZœÈˆKY^Xİ]HKX[İË[ÛÜ˜XÚË]\İK\›Ú™Xİ\™YˆX˜ÙY™ÚZšÛ[›Ü\œİB˜˜XÚİ\Ù\H‰
+š[™‰ÛÜšÙ\‹ÛÜËX˜XÚİ\ˆ[Z[™\H[X^\H]\H[˜[YH	ÛX˜XÚİ\J‰È\š[\]Z]
+HƒB–ÖÈ[ˆ‰˜XÚİ\Ù\ˆˆ	‰ˆYˆ‰˜XÚİ\Ù\‹ÛX[šY™\İšœÛÛˆˆ	‰ˆYˆ‰˜XÚİ\Ù\‹ÜX›XË™[\ˆ	‰ˆYˆ‰˜XÚİ\Ù\‹ÜX›XË›\İˆ	‰ˆYˆ‰˜XÚİ\Ù\‹ÛX[˜YÙYZÛÚÜË™[\ˆ	‰ˆYˆ‰˜XÚİ\Ù\‹ÛX[˜YÙYZÛÚÜË›\İˆ	‰ˆYˆ‰˜XÚİ\Ù\‹Ø]]]\Ù\œËšœÛÛˆˆ	‰ˆYˆ‰˜XÚİ\Ù\‹ÜİÜ˜YÙK[X[šY™\İšœÛÛˆˆWCBTWÕT“H‰TWÕT“ˆÑT•’PÑWÔ“ÓWÒÑVOH‰ÑT•’PÑWÔ“ÓWÒÑVHˆÒUUĞSÕÓP”ÕÓ‘WÔĞÓÔOH‰ÒUUĞSÕÓP”ÕÓ‘WÔĞÓÔHˆ›ÙH‰›Ûİİ\İËÜİ\X˜\ÙKÜ™\\™K]ÛXœİÛ™K\Û˜\Úİ›ZœÈˆ™XÛÜ™B™ØÚÙ\ˆ[ˆK\›HK]›Û[YH‰˜XÚİ\Ù\‹Ø˜XÚİ\ˆÜİÜ™\ÎŒMÈ×Ü™\İÜ™HK[\İØ˜XÚİ\ÜX›XË™[\‹Ù]‹Û[B™ØÚÙ\ˆ[ˆK\›HK]›Û[YH‰˜XÚİ\Ù\‹Ø˜XÚİ\ˆÜİÜ™\ÎŒMÈ×Ü™\İÜ™HK[\İØ˜XÚİ\ÛX[˜YÙYZÛÚÜË™[\‹Ù]‹Û[B››ÙHYH	ØÛÛœİœÏ\™\]Z\™J››ÙN™œÈŠKÜ\Ï\™\]Z\™J››ÙN˜Ü\ÈŠK\ÜÙ\\™\]Z\™J››ÙN˜\ÜÙ\ÜİšXİŠK\›ØÙ\ÜË˜\™İ–ÌWKOR”ÓÓ‹œ\œÙJœËœ™XYš[TŞ[˜Ê
+È‹ÛX[šY™\İšœÛÛˆ‹]ŠJKÏR”ÓÓ‹œ\œÙJœËœ™XYš[TŞ[˜Ê
+È‹ÜİÜ˜YÙK[X[šY™\İšœÛÛˆ‹]ŠJNØ\ÜÙ\™\]X[
+K™›Ü›X]›ZÙK]\KX˜XÚİ\]ŒHŠNØ\ÜÙ\›ÚÊ]Kœ\œÙJKœİ\Y]
+OQ]Kœ\œÙJK™š[š\ÚY]
+JNØ\ÜÙ\›ÚÊKš[™[ÜK˜]]\Ù\œÏL
+NØ\ÜÙ\›ÚÊK™š[\ËœÛÛYJO™‹œ]OOHœX›XË™[\‰‰™‹˜]\ÏŒ
+JNØ\ÜÙ\›ÚÊK™š[\ËœÛÛYJO™‹œ]OOHœX›XË›\İ‰‰™‹˜]\ÏŒ
+JNØ\ÜÙ\›ÚÊK™š[\ËœÛÛYJO™‹œ]OOH›X[˜YÙYZÛÚÜË™[\ŠJNØ\ÜÙ\›ÚÊK™š[\ËœÛÛYJO™‹œ]OOH›X[˜YÙYZÛÚÜË›\İŠJNØ\ÜÙ\›ÚÊK™š[\ËœÛÛYJO™‹œ]OOH˜]]]\Ù\œËšœÛÛˆŠJNØ\ÜÙ\›ÚÊK™š[\ËœÛÛYJO™‹œ]OOHœİÜ˜YÙK[X[šY™\İšœÛÛˆŠJNÙ›ÜŠÛÛœİÈÙˆË›Øš™XİÊ^ØÛÛœİYœËœ™XYš[TŞ[˜Ê
+È‹ÜİÜ˜YÙKÈŠÛË˜XÚÙ]
+È‹ÈŠÛËœ]
+NØ\ÜÙ\™\]X[
+‹›[™İË˜]\ÊNØ\ÜÙ\™\]X[
+Ü\Ë˜Ü™X]R\Ú
+œÚLMˆŠK\]JŠK™YÙ\İ
+š^ŠKËœÚLMŠ_IÈ‰˜XÚİ\Ù\ˆƒB™XÚÈ”TÔÎˆÛÜ˜XÚÈ˜XÚİ\Ø\\™Y˜[œØXİ[Û˜[X›XÈØÚ[XKÙ]KÙÜ˜[Ë]]\Ù\œËX[˜YÙY]]ÔİÜ˜YÙHÛÚÜËÛXÚY\È[™İÜ˜YÙH]\ÈÚ]ÒKLMˆÚXÚÜÈƒBƒBšYˆÖÈ[ˆ‰ÙX—ÜYˆWNÈ[ˆÚ[‰ÙX—ÜYˆ‹Ù]‹Û[YNÈÙX—ÜYHˆÈšCBŠÙ‰ÛÜšÙ\ˆˆ	‰ˆİ\X˜\ÙHİÜK[›ËX˜XÚİ\‹Ù]‹Û[
+CBœ™\İÜ™WİÛÜšÙ\H‰
+Zİ[\Y
+HƒBŠBˆÙ‰™\İÜ™WİÛÜšÙ\ˆƒBˆİ\X˜\ÙH[š]‹Ù]‹Û[Bˆİ\X˜\ÙHİ\^İY[Ë[YÜ›ŞKÙÙ›\™K™XİÜ‹YÙK\[[YK™X[[YKXZ[]‹Ù]‹Û[BˆÙ]XCBˆÛİ\˜ÙH
+İ\X˜\ÙHİ]\È[È[ŠCBˆÙ]
+ØCBˆÖÈ‰TWÕT“ˆOH‹ËÌLËŒŒŒNMÌŒH‰TWÕT“ˆOH‹ËÛØØ[ÜİMÌŒHWCBˆÖÈ‰—ÕT“ˆOH
+LËŒŒŒNMÌŒ‹ÜÜİÜ™\È‰—ÕT“ˆOH
+ØØ[ÜİMÌŒ‹ÜÜİÜ™\ÈWCBˆÜ[KY›˜[YOH‰—ÕT“ˆV]ˆÓ—ÑT”“Ô—ÔÕÔLHYˆ‰›Ûİİ\İËÜİ\X˜\ÙKÙš^\™KœÜ[ƒBˆ\Wİ\İÛZYÜ˜][ÛœÃBˆÜ[KY›˜[YOH‰—ÕT“ˆVXÈ››İYHÜœİ	Ü™[ØYØÚ[XIÈƒBˆÛY\ƒBˆÜ[KY›˜[YOH‰—ÕT“ˆV]ˆÓ—ÑT”“Ô—ÔÕÔLHYˆ‰ÛÜšÙ\‹Ü™XÛİ™\KX˜XÚİ\ÜØÚ[XKœÜ[ƒBˆÜ[KY›˜[YOH‰—ÕT“ˆV]ˆÓ—ÑT”“Ô—ÔÕÔLHYˆ‰ÛÜšÙ\‹Ü™XÛİ™\KX˜XÚİ\Ù]KœÜ[ƒBˆTWÕT“H‰TWÕT“ˆS“Ó—ÒÑVOH‰S“Ó—ÒÑVHˆÑT•’PÑWÔ“ÓWÒÑVOH‰ÑT•’PÑWÔ“ÓWÒÑVHˆBˆPÒÕTÑTH‰ÛÜšÙ\‹Ü™XÛİ™\KX˜XÚİ\ˆ›ÙH‰›Ûİİ\İËÜİ\X˜\ÙKØ˜XÚİ\\™\İÜ™K›ZœÈˆ™\İÜ™CBˆ™\İÜ™YÛX™[H‰
+Ü[KY›˜[YOH‰—ÕT“ˆV]]ˆÓ—ÑT”“Ô—ÔÕÔLHXÈBˆœÙ[Xİ^[ØYO‰ÛX™[	Èœ›ÛH™XÛİ™\WÜ›Ø™KœŞ[]X×Ü™XÛÜ™ÈÚ\™HYIÌLLLLLLLKLLLLKMLLKNLLKLLLLLLLLLLLLIÈŠHƒBˆÖÈ‰™\İÜ™YÛX™[ˆOHœŞ[]XÈ™\İÜ™H™ZX\œØ[ˆWCBˆXÚÈ”TÔÎˆ\ÛÛ]YÓHØÚ[XKÙ]H˜XÚİ\™\İÜ™Y[ÈHœ™\ÚØØ[İ\X˜\ÙH›Ú™XİƒBˆİ\X˜\ÙHİÜK[›ËX˜XÚİ\‹Ù]‹Û[BŠCBƒBˆÈ™\İÜ™HH^XİÜËX˜XÚİ\Û˜\Úİ[ÈH\™›[šË\ÜÜØX›Hİ\X˜\ÙH›Ú™XİƒB™[Ü™\İÜ™WİÛÜšÙ\H‰
+Zİ[\Y
+HƒBŠBˆÙ‰[Ü™\İÜ™WİÛÜšÙ\ˆƒBˆİ\X˜\ÙH[š]‹Ù]‹Û[Bˆİ\X˜\ÙHİ\^İY[Ë[YÜ›ŞKÙÙ›\™K™XİÜ‹YÙK\[[YK™X[[YKXZ[]‹Ù]‹Û[BˆÙ]XCBˆÛİ\˜ÙH
+İ\X˜\ÙHİ]\È[È[ŠCBˆÙ]
+ØCBˆÖÈ‰TWÕT“ˆOH‹ËÌLËŒŒŒNMÌŒH‰TWÕT“ˆOH‹ËÛØØ[ÜİMÌŒHWCBˆÖÈ‰—ÕT“ˆOH
+LËŒŒŒNMÌŒ‹ÜÜİÜ™\È‰—ÕT“ˆOH
+ØØ[ÜİMÌŒ‹ÜÜİÜ™\ÈWCBˆÜXH‰˜XÚİ\Ù\ˆˆ‰ÛÜšÙ\‹ØÛÜœ\\Û˜\ÚİƒBˆš[ˆ	ØÛÜœ\	Èˆ‰ÛÜšÙ\‹ØÛÜœ\\Û˜\ÚİØ]]]\Ù\œËšœÛÛˆƒBˆYˆÕTPTÑWÕT“H‰TWÕT“ˆÕTPTÑWĞS“Ó—ÒÑVOH‰S“Ó—ÒÑVHˆÕTPTÑWÔÑT•’PÑWÔ“ÓWÒÑVOH‰ÑT•’PÑWÔ“ÓWÒÑVHˆÕTPTÑWÑ—ÕT“H‰—ÕT“ˆBˆÒUUĞSÕÓP”ÕÓ‘WÒÑVOH‰ÒUUĞSÕÓP”ÕÓ‘WÒÑVHˆÔ‘TÕÔ‘WÑĞÒÑT—ĞÓQS•]YH›ÙH‰›ÛİÜØÜš\ËÛÜË\™\İÜ™K›ZœÈˆKY^Xİ]HKX[İË[ÛÜ˜XÚË]\İK\Û˜\Úİ‰ÛÜšÙ\‹ØÛÜœ\\Û˜\ÚİˆK]Ú]˜]Ø[[YÙ\ˆ‰ÒUUĞSÕÓP”ÕÓ‘WÔUˆK]Ú]˜]Ø[ZXY‰ÒUUĞSÕÓP”ÕÓ‘WÒPQÔUˆKX˜XÚİ\\›Ûİ‰ÛÜšÙ\‹ÛÜËX˜XÚİ\ˆˆ‰ÛÜšÙ\‹ØÛÜœ\\™\İÜ™K›ÙÈˆ‰ŒNÈ[ƒBˆXÚÈ˜ÛÜœ\˜XÚİ\Ø\ÈXØÙ\Yˆ‰ŒƒBˆ^]CBˆšCBˆÖÈ\È‰ÛÜšÙ\‹ØÛÜœ\\™\İÜ™K›ÙÈˆWCBˆ[İXÚYİ\Ù\œÏH‰
+“ÑWÔUH‰›ÛİÛ›ÙWÛ[Ù[\ÈˆTWÕT“H‰TWÕT“ˆÑT•’PÑWÔ“ÓWÒÑVOH‰ÑT•’PÑWÔ“ÓWÒÑVHˆ›ÙHYH	ØÛÛœİØÜ™X]PÛY[O\™\]Z\™Jİ\X˜\ÙKÜİ\X˜\ÙKZœÈŠNÊ\Ş[˜Ê
+OOØÛÛœİÏXÜ™X]PÛY[
+›ØÙ\ÜË™[‹TWÕT“›ØÙ\ÜË™[‹”ÑT•’PÑWÔ“ÓWÒÑVJNØÛÛœİX]ØZ]Ë˜]]˜YZ[‹›\İ\Ù\œÊÜYÙNŒK\”YÙNŒ_JNÚYŠ‹™\œ›ÜŠ\›ØÙ\ÜË™^]
+ŠNÜ›ØÙ\ÜËœİİ]Üš]Jİš[™Ê‹™]K\Ù\œË›[™İ
+J_JJ
+IÊHƒBˆÖÈ‰[İXÚYİ\Ù\œÈˆOHŒˆWCBˆXÚÈ”TÔÎˆ[XYÙY[Û˜\ÚİØ\È™Z™XİY™Y›Ü™HH\ÛÛ]Y\™Ù]Ú[™ÙYƒBˆÕTPTÑWÕT“H‰TWÕT“ˆÕTPTÑWĞS“Ó—ÒÑVOH‰S“Ó—ÒÑVHˆÕTPTÑWÔÑT•’PÑWÔ“ÓWÒÑVOH‰ÑT•’PÑWÔ“ÓWÒÑVHˆÕTPTÑWÑ—ÕT“H‰—ÕT“ˆBˆÒUUĞSÕÓP”ÕÓ‘WÒÑVOH‰ÒUUĞSÕÓP”ÕÓ‘WÒÑVHˆÔ‘TÕÔ‘WÑĞÒÑT—ĞÓQS•]YH›ÙH‰›ÛİÜØÜš\ËÛÜË\™\İÜ™K›ZœÈˆKY^Xİ]HKX[İË[ÛÜ˜XÚË]\İK\Û˜\Úİ‰˜XÚİ\Ù\ˆˆK]Ú]˜]Ø[[YÙ\ˆ‰ÒUUĞSÕÓP”ÕÓ‘WÔUˆK]Ú]˜]Ø[ZXY‰ÒUUĞSÕÓP”ÕÓ‘WÒPQÔUˆKX˜XÚİ\\›Ûİ‰ÛÜšÙ\‹ÛÜËX˜XÚİ\ƒBˆİ\X˜\ÙHİÜK[›ËX˜XÚİ\‹Ù]‹Û[BŠCB

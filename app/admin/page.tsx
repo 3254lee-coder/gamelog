@@ -70,6 +70,13 @@ type Activity = {
   comments: number;
 };
 
+type WithdrawalRequest = {
+  owner_id: string;
+  requested_at: string;
+  processing_state: "requested" | "processing_started" | "privacy_prepared";
+  retryable: boolean;
+};
+
 type Dashboard = {
   members: number;
   members_today: number;
@@ -145,6 +152,8 @@ export default function AdminPage() {
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("overview");
   const [updatedAt, setUpdatedAt] = useState("");
+  const [withdrawals, setWithdrawals] = useState<WithdrawalRequest[]>([]);
+  const [withdrawalQueueError, setWithdrawalQueueError] = useState("");
 
   const loadDashboard = useCallback(async () => {
     const db = getSupabase();
@@ -195,6 +204,15 @@ export default function AdminPage() {
       }
 
       setData(result.data as Dashboard);
+
+      const queueResult = await db.rpc("get_tortoise_withdrawal_queue");
+      if (queueResult.error) {
+        setWithdrawalQueueError("íƒˆí‡´ ìš”ì²­ ëª©ë¡ì„ ë¶ˆëŸ¬ì˜¤ì§€ ëª»í–ˆìŠµë‹ˆë‹¤.");
+        setWithdrawals([]);
+      } else {
+        setWithdrawalQueueError("");
+        setWithdrawals((queueResult.data ?? []) as WithdrawalRequest[]);
+      }
 
       setUpdatedAt(
         new Date().toISOString()
@@ -400,384 +418,55 @@ export default function AdminPage() {
             <Link
               key={post.id}
               href={`/community/${post.id}`}
-              className="flex items-center gap-3 py-4 transition hover:bg-[#f5f9f2]"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-[#edf5e8] px-2 py-1 text-[10px] font-bold text-[#668b6c]">
-                    {categoryNames[post.category] ??
-                      post.category}
-                  </span>
-
-                  <span className="text-[10px] text-[#829482]">
-                    ì¡°íšŒ {formatNumber(post.view_count)}
-                  </span>
-                </div>
-
-                <p className="mt-2 break-words text-sm font-bold">
-                  {post.title}
-                </p>
-
-                <p className="mt-1 text-[11px] text-[#829482]">
-                  {formatDate(post.created_at)}
-                </p>
-              </div>
-
-              <ArrowRight
-                size={17}
-                className="shrink-0 text-[#668b6c]"
-              />
-            </Link>
-          ))}
-        </div>
-      </section>
-    );
-  }
-
-  function renderComments() {
-    if (!data) return null;
-
-    return (
-      <section className={panel}>
-        <h2 className="flex items-center gap-2 font-bold">
-          <MessageCircle size={19} />
-          ìµœê·¼ ëŒ“ê¸€ ë° ëŒ€ëŒ“ê¸€
-        </h2>
-
-        <div className="mt-4 divide-y divide-[#edf0e9]">
-          {data.recent_comments.length === 0 && (
-            <p className="py-7 text-center text-sm text-[#829482]">
-              ì‘ì„±ëœ ëŒ“ê¸€ì´ ì—†ìŠµë‹ˆë‹¤.
-            </p>
-          )}
-
-          {data.recent_comments.map((comment) => (
-            <Link
-              key={comment.id}
-              href={`/community/${comment.post_id}#comment-${comment.id}`}
-              className="block py-4 transition hover:bg-[#f5f9f2]"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-[#edf5e8] px-2 py-1 text-[10px] font-bold text-[#668b6c]">
-                  {comment.parent_id
-                    ? "ëŒ€ëŒ“ê¸€"
-                    : "ëŒ“ê¸€"}
-                </span>
-
-                <span className="text-xs font-bold">
-                  {comment.nickname}
-                </span>
-
-                <span className="text-[10px] text-[#829482]">
-                  {formatDate(comment.created_at)}
-                </span>
-              </div>
-
-              <p className="mt-2 break-words text-sm leading-6">
-                {comment.content}
-              </p>
-
-              <p className="mt-2 text-xs text-[#829482]">
-                ê²Œì‹œê¸€: {comment.post_title}
-              </p>
-            </Link>
-          ))}
-        </div>
-      </section>
-    );
-  }
-
-  function renderNotices() {
-    if (!data) return null;
-
-    return (
-      <section className={panel}>
-        <h2 className="flex items-center gap-2 font-bold">
-          <Pin size={19} />
-          í˜„ì¬ ê³ ì •ëœ ê³µì§€ì‚¬í•­
-        </h2>
-
-        <div className="mt-4 space-y-3">
-          {data.pinned_posts.length === 0 && (
-            <p className="py-7 text-center text-sm text-[#829482]">
-              ê³ ì •ëœ ê³µì§€ì‚¬í•­ì´ ì—†ìŠµë‹ˆë‹¤.
-            </p>
-          )}
-
-          {data.pinned_posts.map((notice) => (
-            <Link
-              key={notice.id}
-              href={`/community/${notice.id}`}
-              className="flex items-center gap-3 rounded-2xl bg-[#edf5e8] p-4 transition hover:bg-[#e4efdf]"
-            >
-              <Pin
-                size={18}
-                className="shrink-0 text-[#668b6c]"
-              />
-
-              <div className="min-w-0 flex-1">
-                <p className="break-words text-sm font-bold">
-                  {notice.title}
-                </p>
-
-                <p className="mt-2 text-[11px] text-[#829482]">
-                  ê³ ì •: {formatDate(notice.pinned_at)}
-                </p>
-              </div>
-
-              <ArrowRight
-                size={17}
-                className="shrink-0 text-[#668b6c]"
-              />
-            </Link>
-          ))}
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <main className="container-site min-h-screen min-w-0 pb-32 pt-6 text-[#405a46] sm:pt-10 md:pb-24">
-      <Link
-        href="/"
-        className="inline-flex min-h-10 items-center gap-2 text-sm font-bold text-[#668b6c]"
-      >
-        <ArrowLeft size={17} />
-        í™ˆìœ¼ë¡œ ëŒì•„ê°€ê¸°
-      </Link>
-
-      <header className="mt-4 rounded-[24px] bg-[#eaf2e4] p-5 sm:p-9">
-        <div className="flex items-center gap-2 text-[#668b6c]">
-          <ShieldCheck size={24} />
-
-          <span className="text-xs font-bold tracking-widest">
-            LIKE TURTLE ADMIN
-          </span>
-        </div>
-
-        <h1 className="font-hand mt-4 text-3xl font-bold sm:text-4xl">
-          ê´€ë¦¬ì ëŒ€ì‹œë³´ë“œ
-        </h1>
-
-        <p className="mt-3 text-sm leading-6 text-[#718573]">
-          ê±°ë¶ì´ì²˜ëŸ¼ì˜ íšŒì›ê³¼ ì»¤ë®¤ë‹ˆí‹° ìš´ì˜ í˜„í™©ì„ í™•ì¸í•©ë‹ˆë‹¤.
-        </p>
-      </header>
-
-      {loading ? (
-        <div className="mt-6 rounded-2xl bg-white p-12 text-center text-sm text-[#829482]">
-          <RefreshCw
-            size={24}
-            className="mx-auto mb-4 animate-spin"
-          />
-          ìš´ì˜ í˜„í™©ì„ ë¶ˆëŸ¬ì˜¤ëŠ” ì¤‘ì…ë‹ˆë‹¤.
-        </div>
-      ) : error ? (
-        <div
-          role="alert"
-          className="mt-6 rounded-2xl border border-red-100 bg-red-50 p-6 text-sm text-red-600"
-        >
-          {error}
-
-          <button
-            type="button"
-            onClick={loadDashboard}
-            className="mt-4 block rounded-xl bg-white px-4 py-3 font-bold"
-          >
-            ë‹¤ì‹œ ì‹œë„
-          </button>
-        </div>
-      ) : data && (
-        <><ReportQueue />
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-[#829482]">
-              ìµœê·¼ ê°±ì‹ : {formatDate(updatedAt)}
-            </span>
-
-            <button
-              type="button"
-              onClick={loadDashboard}
-              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#dce7d8] bg-white px-4 text-xs font-bold text-[#668b6c]"
-            >
-              <RefreshCw size={15} />
-              ìƒˆë¡œê³ ì¹¨
-            </button>
-          </div>
-
-          <div className="mt-5 flex flex-wrap gap-2">
-            {tabs.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={tab === item.id}
-                onClick={() => setTab(item.id)}
-                className={`min-h-10 rounded-full border px-4 text-xs font-bold transition ${
-                  tab === item.id
-                    ? "border-[#668b6c] bg-[#668b6c] text-white"
-                    : "border-[#dce7d8] bg-white text-[#718573]"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          {tab === "overview" && (
-            <div className="mt-6 space-y-6">
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-                {cards.map((item) => {
-                  const Icon = item.icon;
-
-                  return (
-                    <div
-                      key={item.label}
-                      className="min-w-0 rounded-2xl border border-[#e3e9df] bg-white p-4 sm:p-5"
-                    >
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#edf5e8] text-[#668b6c]">
-                        <Icon size={21} />
-                      </span>
-
-                      <p className="mt-3 text-xs font-bold text-[#829482]">
-                        {item.label}
-                      </p>
-
-                      <p className="mt-2 break-all text-2xl font-bold tabular-nums sm:text-3xl">
-                        {formatNumber(item.value)}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <section className={panel}>
-                <h2 className="flex items-center gap-2 font-bold">
-                  <ChartNoAxesColumn size={20} />
-                  ìµœê·¼ 7ì¼ í™œë™ í˜„í™©
-                </h2>
-
-                <div className="mt-4 flex flex-wrap gap-4 text-[11px] text-[#718573]">
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-3 w-3 rounded-sm bg-[#668b6c]" />
-                    ì‹ ê·œ íšŒì›
-                  </span>
-
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-3 w-3 rounded-sm bg-[#b5cba8]" />
-                    ê²Œì‹œê¸€
-                  </span>
-
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-3 w-3 rounded-sm bg-[#d7bda0]" />
-                    ëŒ“ê¸€
-                  </span>
-                </div>
-
-                <div className="mt-6 grid grid-cols-7 gap-1 sm:gap-4">
-                  {data.daily_activity.map((day) => (
-                    <div
-                      key={day.date}
-                      className="min-w-0"
-                    >
-                      <div className="flex h-36 items-end justify-center gap-0.5 border-b border-[#e3e9df] sm:h-44 sm:gap-1.5">
-                        {[
-                          {
-                            value: day.members,
-                            color: "#668b6c",
-                            label: "ì‹ ê·œ íšŒì›",
-                          },
-                          {
-                            value: day.posts,
-                            color: "#b5cba8",
-                            label: "ê²Œì‹œê¸€",
-                          },
-                          {
-                            value: day.comments,
-                            color: "#d7bda0",
-                            label: "ëŒ“ê¸€",
-                          },
-                        ].map((bar) => (
-                          <div
-                            key={bar.label}
-                            title={`${day.date} ${bar.label}: ${bar.value}`}
-                            className="relative w-[28%] max-w-8 rounded-t-sm"
-                            style={{
-                              height: `${bar.value / maxActivity * 85}%`,
-                              minHeight: bar.value > 0 ? 3 : 0,
-                              backgroundColor: bar.color,
-                            }}
-                          >
-                            {bar.value > 0 && (
-                              <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] font-bold text-[#718573]">
-                                {bar.value}
-                              </span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-
-                      <p className="mt-2 text-center text-[10px] text-[#829482]">
-                        {day.date.slice(5).replace("-", "/")}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              <section className={panel}>
-                <h2 className="font-bold">
-                  ìš´ì˜ ë„êµ¬
-                </h2>
-
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <Link
-                    href="/community"
-                    className="flex items-center gap-3 rounded-2xl bg-[#edf5e8] p-4 text-sm font-bold"
-                  >
-                    <MessageCircle size={20} />
-
-                    <span className="flex-1">
-                      ì»¤ë®¤ë‹ˆí‹° ê´€ë¦¬
-                    </span>
-
-                    <ArrowRight size={17} />
-                  </Link>
-
-                  <a
-                    href="https://vercel.com/gamelog3/like-turtle/analytics"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-3 rounded-2xl bg-[#edf5e8] p-4 text-sm font-bold"
-                  >
-                    <ChartNoAxesColumn size={20} />
-
-                    <span className="flex-1">
-                      ë°©ë¬¸ì í†µê³„
-                    </span>
-
-                    <ExternalLink size={16} />
-                  </a>
-                </div>
-              </section>
-
-              {renderPosts()}
-              {renderNotices()}
-            </div>
-          )}
-
-          {tab !== "overview" && (
-            <div className="mt-6">
-              {tab === "members" && renderMembers()}
-              {tab === "posts" && renderPosts()}
-              {tab === "comments" && renderComments()}
-              {tab === "notices" && renderNotices()}
-            </div>
-          )}
-
-          <p className="mt-8 text-center text-xs text-[#829482]">
-            LIKE TURTLE Â· ê´€ë¦¬ì ì „ìš©
-          </p>
-        </>
-      )}
-    </main>
-  );
-}
+              cl×=ŞÚ$z{-®éÜj×Û\ÜÓ˜[YOH›Øš™XİXÛİ™\ˆƒBˆÏƒBƒBˆÜ[ˆÛ\ÜÓ˜[YOH˜XœÛÛ]H›İÛKLˆYLˆ›İ[™YY[™ËVÈÍ˜×HLˆKLH^VÌLH›ÛX›Û^]Ú]HƒBˆ; â; «;)áBˆÜÜ[ƒBƒBˆ]ÛƒBˆ\OH˜]ÛˆƒBˆ\ØX›Y^ÜØ]š[™ßCBˆÛÛXÚÏ^Ê
+HOƒBˆ™[[İ™S™]Ò[XYÙJ][KšY
+CBˆCBˆ\šXK[X™[H» â; «;)á;(';&nƒBˆÛ\ÜÓ˜[YOH˜XœÛÛ]HšYÚLˆÜLˆ›^LLËLL][\ËXÙ[\ˆ\İYKXÙ[\ˆ›İ[™YY[™Ë]Ú]KÎMH^\™YMLÚYİË\ÛH\ØX›Y›ÜXÚ]KMLƒBˆƒBˆ˜\ÚˆÚ^™O^ÌMŸHÏƒBˆØ]ÛƒBˆÙ]ƒBˆ
+J_CBˆÙ]ƒBˆ
+_CBƒBˆ[œ]Bˆ™Y^Ùš[R[œ]™YŸCBˆ\OH™š[HƒBˆXØÙ\Hš[XYÙKÚœYË[XYÙKÜ™Ë[XYÙKİÙXœƒBˆ][\CBˆ\ØX›Y^ÜØ]š[™ßCBˆÛÚ[™ÙO^Ú[™R[XYÙTÙ[XİCBˆÛ\ÜÓ˜[YOHšY[ˆƒBˆ\šXK[X™[H»-¥:¬ ;eh; «;)á;!(;`çHƒBˆÏƒBƒBˆ]ÛƒBˆ\OH˜]ÛˆƒBˆ\ØX›Y^ÃBˆØ]š[™ÈBˆÙ\[XYÙ\Ë›[™İ
+ÃBˆ™]Ò[XYÙ\Ë›[™İCBˆPVÒSPQÑTÃBˆCBˆÛÛXÚÏ^Ê
+HOƒBˆš[R[œ]™Y‹˜İ\œ™[Ë˜ÛXÚÊ
+CBˆCBˆÛ\ÜÓ˜[YOH™›^Z[‹ZLÌˆËY[›^XÛÛ][\ËXÙ[\ˆ\İYKXÙ[\ˆ›İ[™YL›Ü™\‹Lˆ›Ü™\‹Y\ÚY›Ü™\‹VÈØÙ˜ØWH™Ë]Ú]HMKMˆ^VÈÍÌNLÌ×Hİ™\˜™ËVÈÙŒÙYH\ØX›Y›ÜXÚ]KMLÛNœMHÛNœKNƒBˆƒBˆ[XYÙT\ÈÚ^™O^ÌHÏƒBƒBˆÜ[ˆÛ\ÜÓ˜[YOH›]LÈ^\ÛH›ÛX›ÛƒBˆ; «;)á;-¥:¬ ;ef:®,BˆÜÜ[ƒBƒBˆÜ[ˆÛ\ÜÓ˜[YOH›]Lˆ^^ÈƒBˆ”Ë‘ËÑP”0­ÃBˆ{'©zâîH;-g:ã SPƒBˆÜÜ[ƒBˆØ]ÛƒBˆÙ]ƒBƒBˆØXİ[Û‘\œ›Üˆ	‰ˆ
+BˆBˆ›ÛOH˜[\ƒBˆÛ\ÜÓ˜[YOHœ›İ[™Y^™Ë\™YMLM^\ÛH^\™YMŒƒBˆƒBˆØXİ[Û‘\œ›ÜŸCBˆÜƒBˆ
+_CBƒBˆÜİ]\È	‰ˆ
+BˆBˆ›ÛOHœİ]\ÈƒBˆÛ\ÜÓ˜[YOHœ›İ[™Y^™ËVÈÙYNWHM^\ÛH^VÈÍŒ˜WHƒBˆƒBˆÜİ]\ßCBˆÜƒBˆ
+_CBƒBˆ]ˆÛ\ÜÓ˜[YOH™›^›^XÛÛ\™]™\œÙHØ\LÈÛN™›^\›İÈÛNš\İYKY[™ƒBˆ]ÛƒBˆ\OH˜]ÛˆƒBˆ\ØX›Y^ÜØ]š[™ßCBˆÛÛXÚÏ^ØØ[˜Ù[ÜİY]CBˆÛ\ÜÓ˜[YOH›Z[‹ZLLˆËY[›İ[™YY[›Ü™\ˆ›Ü™\‹VÈÙÙMÙH™Ë]Ú]HMˆKLÈ^\ÛH\ØX›Y›ÜXÚ]KMLÛNËX]]ÈƒBˆƒBˆ;-ê;!£BˆØ]ÛƒBƒBˆ]ÛƒBˆ\OHœİX›Z]ƒBˆ\ØX›Y^ÜØ]š[™ßCBˆÛ\ÜÓ˜[YOH›Z[‹ZLLˆËY[›İ[™YY[™ËVÈÍ˜×HMˆKLÈ^\ÛH›ÛX›Û^]Ú]H\ØX›Y›ÜXÚ]KMLÛNËX]]ÈƒBˆƒBˆÜØ]š[™ÃBˆÈ»( ;'©H;)$K‹‹ˆƒBˆˆ»"&;(%H;&a:èãŸCBˆØ]ÛƒBˆÙ]ƒBˆÙ›Ü›OƒBˆ
+Hˆ
+BˆƒBˆÜ[ˆÛ\ÜÓ˜[YOHš[›[™KY›^›İ[™YY[™ËVÈÙMY™—HMKLˆ^^È›ÛX›Û^VÈÍŒ˜WHƒBˆØØ]YÛÜS˜[Y\ÖÜÜİ˜Ø]YÛÜW_CBˆÜÜ[ƒBƒBˆHÛ\ÜÓ˜[YOH™›ÛZ[™]Mœ™XZË]ÛÜ™È^VÌÜHXY[™Ë\ÛYÈÛN›]MˆÛN^LŞY^MƒBˆÜÜİ]_CBˆÚOƒBƒBˆËÊˆ;'¤{!,{'¤:ââzá);'¡
+‹ßCBˆ]ˆÛ\ÜÓ˜[YOH›]MƒBˆÜİ]]ÜƒBˆÜİY^ÜÜİšYCBˆ]]Ü’Y^ÜÜİ˜]]Ü—ÚYCBˆÏƒBˆÙ]ƒBƒBˆØY™]PXİ[ÛœÈÚ[™HœÜİˆY^ÜÜİšYH]]Ü^ÜÜİ˜]]Ü—ÚYKÏƒBˆËÊˆ:¬í{)à:® :­ :é«
+‹ßCBˆÜİ›İXÙPÛÛ›ÛBˆÙ^O^ÜÜİšYCBˆÜİY^ÜÜİšYCBˆ\ĞYZ[^Ú\ĞYZ[ŸCBˆ\ØX›Y^ÜØ]š[™ßCBˆÏƒBƒBˆ]ˆÛ\ÜÓ˜[YOH›]M›^›^]Ü˜\][\ËXÙ[\ˆ\İYKX™]ÙY[ˆØ\LÈÛN›]MHÛN™Ø\MƒBˆ]ˆÛ\ÜÓ˜[YOH™›^›^]Ü˜\][\ËXÙ[\ˆØ\^MØ\^KLˆ^VÌL\H^VÈÎM—HÛN^^ÈƒBˆÜ[ˆÛ\ÜÓ˜[YOHš[›[™KY›^][\ËXÙ[\ˆØ\LHƒBˆØ[[™\‘^\ÈÚ^™O^ÌM_HÏƒBƒBˆÙ›Ü›X]]JÜİ˜Ü™X]YØ]
+_CBˆÜÜ[ƒBƒBˆÜ[ˆÛ\ÜÓ˜[YOHš[›[™KY›^][\ËXÙ[\ˆØ\LHƒBˆ^YHÚ^™O^ÌM_HÏƒBƒBˆ;(l;f£ÈˆŸCBƒBˆÜÜİšY]×ØÛİ[ÓØØ[Tİš[™ÊBˆšÛËRÔˆƒBˆ
+_CBˆÜÜ[ƒBˆÙ]ƒBƒBˆÊ\ÔÜİİÛ™\ˆ\ĞYZ[ŠH	‰ˆ
+Bˆ]ˆÛ\ÜÓ˜[YOH™›^][\ËXÙ[\ˆØ\LˆÛN™Ø\LÈƒBˆÚ\ÔÜİİÛ™\ˆ	‰ˆ
+Bˆ]ÛƒBˆ\OH˜]ÛˆƒBˆ\ØX›Y^ÜØ]š[™ßCBˆÛÛXÚÏ^Üİ\ÜİY]CBˆÛ\ÜÓ˜[YOHš[›[™KY›^Z[‹ZLL][\ËXÙ[\ˆØ\LH›İ[™Y[ÈLˆ^^È›ÛX›Û^VÈÍ˜×HƒBˆƒBˆ[˜Ú[Ú^™O^ÌM_HÏƒBˆ;"&;(%CBˆØ]ÛƒBˆ
+_CBƒBˆ]ÛƒBˆ\OH˜]ÛˆƒBˆ\ØX›Y^ÜØ]š[™ßCBˆÛÛXÚÏ^Ù[]TÜİCBˆÛ\ÜÓ˜[YOHš[›[™KY›^Z[‹ZLL][\ËXÙ[\ˆØ\LH›İ[™Y[ÈLˆ^^È›ÛX›Û^\™YMLƒBˆƒBˆ˜\ÚˆÚ^™O^ÌM_HÏƒBƒBˆÚ\ÔÜİİÛ™\ƒBˆÈ» «{('ƒBˆˆº­ :é«;'¤; «{('ŸCBˆØ]ÛƒBˆÙ]ƒBˆ
+_CBˆÙ]ƒBƒBˆØXİ[Û‘\œ›Üˆ	‰ˆ
+BˆBˆ›ÛOH˜[\ƒBˆÛ\ÜÓ˜[YOH›]M^\ÛH^\™YMŒƒBˆƒBˆØXİ[Û‘\œ›ÜŸCBˆÜƒBˆ
+_CBˆÏƒBˆ
+_CBˆÚXY\ƒBƒBˆÈJY][™ÔÜİ	‰ˆ\ÔÜİİÛ™\ŠH	‰ˆ
+Bˆ]ˆÛ\ÜÓ˜[YOH›Z[‹]ËLMKMÈÛNœMˆÛNœKLLYœLLƒBˆ]ˆÛ\ÜÓ˜[YOH›Z[‹ZVÌLHÚ]\ÜXÙK\™K]Ü˜\œ™XZË]ÛÜ™È^VÌM\HXY[™ËMÈÛN›Z[‹ZVÌLŒHÛN^\ÛHÛN›XY[™ËNY^X˜\ÙHƒBˆÜÜİ˜ÛÛ[CBˆÙ]ƒBƒBˆËÊˆ;,ª:í ; «;)á
+‹ßCBˆÜÜİš[XYÙWÜ]Ë›[™İˆ	‰ˆ
+BˆÙXİ[ÛˆÛ\ÜÓ˜[YOH›]MÈ›Ü™\‹]›Ü™\‹VÈÙYŒNWHMˆÛN›]NHÛNœNƒBˆ]ˆÛ\ÜÓ˜[YOH›X‹MH›^][\ËXÙ[\ˆØ\Lˆ^VÈÍ˜×HƒBˆ[XYÙRXÛÛˆÚ^™O^ÌŒHÏƒBƒBˆˆÛ\ÜÓ˜[YOH^\ÛH›ÛX›ÛƒBˆ;,ª:í ; «;)áÈˆŸCBˆÜÜİš[XYÙWÜ]Ë›[™İ{'©CBˆÚƒBˆÙ]ƒBƒBˆ]ˆÛ\ÜÓ˜[YOH™ÜšYZ[‹]ËLØ\LÈÛN™ÜšYXÛÛËLˆÛN™Ø\MƒBˆÜÜİš[XYÙWÜ]Ë›X\
+Bˆ
+][™^
+HOˆ
+BˆÙ][XYÙU\›
+]
+HÈCBˆÙ^O^Ø	Ü]KIÚ[™^XCBˆ™Y^ÙÙ][XYÙU\›
+]
+_CBˆ\™Ù]H—Ø›[šÈƒBˆ™[H››ÛÜ[™\ˆ›Ü™Y™\œ™\ˆƒBˆÛ\ÜÓ˜[YOH˜›ØÚÈİ™\™›İËZY[ˆ›İ[™YL›Ü™\ˆ›Ü™\‹VÈÙLÙNY—H™ËVÈÙÙŒWHƒBˆ\šXK[X™[^Ø;,ª:í ; «;)á	Ú[™^
+È_H;`k:¬£:ìí:®,CBˆƒBˆ]ˆÛ\ÜÓ˜[YOHœ™[]]™H\ÜXİVÍÌ×HËY[ƒBˆ[XYÙCBˆÜ˜Ï^ÙÙ][XYÙU\›
+]
+_CBˆ[^Ø:¬£;"ç:® ;,ª:í ; «;)á	Ú[™^
+È_XCBˆš[Bˆ[›Ü[Z^™YBˆÚ^™\ÏHŠX^]ÚYˆ
+HLËLÈƒBˆÛ\ÜÓ˜[YOH›Øš™XİXÛÛZ[ˆƒBˆÏƒBˆÙ]ƒBˆØOˆˆ[Bˆ
+CBˆ
+_CBˆÙ]ƒBˆÜÙXİ[ÛƒBˆ
+_CBƒBˆËÊˆ;(¢û%a;&¥
+‹ßCBˆ]ˆÛ\ÜÓ˜[YOH›]N›^›^XÛÛ][\ËXÙ[\ˆ›Ü™\‹]›Ü™\‹VÈÙYŒNWHMÈÛN›]LLÛNœNƒBˆ]ÛƒBˆ\OH˜]ÛˆƒBˆ\ØX›Y^ÛZÚ[™ÈØ]š[™ßCBˆÛÛXÚÏ^İÙÙÛSZÙ_CBˆ\šXK\™\ÜÙY^Ú\ÓZÙYCBˆÛ\ÜÓ˜[YO^Ø[›[™KY›^Z[‹ZLLˆ][\ËXÙ[\ˆ\İYKXÙ[\ˆØ\LÈ›İ[™YY[›Ü™\ˆMÈKLÈ^\ÛH›ÛX›Û˜[œÚ][Ûˆ\ØX›Y›ÜXÚ]KML	ÃBˆ\ÓZÙYBˆÈ˜›Ü™\‹VÈÙY˜ÍXÎH™ËVÈÙ™™ŒŒWH^VÈÙMÍWHƒBˆˆ˜›Ü™\‹VÈÙÙMÙH™Ë]Ú]H^VÈÍÌNMÌ×Hİ™\˜™ËVÈÙYYŒ—HƒBˆXCBˆƒBˆX\BˆÚ^™O^ÌŒCBˆš[^ÃBˆ\ÓZÙYBˆÈ˜İ\œ™[ÛÛÜˆƒBˆˆ››Û™HƒBˆCBˆÏƒBƒBˆÚ\ÓZÙYBˆÈ»(¢û%a;&¥;-ê;!£ƒBˆˆ»(¢û%a;&¥ŸCBƒBˆÜ[ƒBˆÛZÙPÛİ[ÓØØ[Tİš[™ÊBˆšÛËRÔˆƒBˆ
+_CBˆÜÜ[ƒBˆØ]ÛƒBƒBˆÈ]\Ù\ˆ	‰ˆ
+BˆÛ\ÜÓ˜[YOH›]LÈ^^È^VÈÎX˜XNNWHƒBˆ;(¢û%a;&¥:â¥:èg:­î;'n;fáBˆ:â!:éo;"&;'¢;"­zââ:âéƒBˆÜƒBˆ
+_CBˆÙ]ƒBˆÙ]ƒBˆ
+_CBˆØ\XÛOƒBƒBˆËÊˆ:ã$ú® :ì#È:ã :ã$ú® 
+‹ßCBˆÛÛ[][š]PÛÛ[Y[ÃBˆÙ^O^ÜÜİšYCBˆÜİY^ÜÜİšYCBˆ\Ù\^İ\Ù\ŸCBˆÏƒBƒBˆ]ˆÛ\ÜÓ˜[YOH›]MÈ›^\İYKXÙ[\ˆÛN›]NƒBˆ[šÃBˆ™YH‹ØÛÛ[][š]HƒBˆÛ\ÜÓ˜[YOHš[›[™KY›^Z[‹ZLLˆ][\ËXÙ[\ˆ\İYKXÙ[\ˆØ\Lˆ›İ[™YY[™ËVÈÍ˜×HMÈKLÈ^\ÛH›ÛX›Û^]Ú]HƒBˆƒBˆ\œ›İÓYÚ^™O^ÌMßHÏƒBˆ:¬£;"ç:® :êªzègCBˆÓ[šÏƒBˆÙ]ƒBˆÏƒBˆ
+_CBˆÛXZ[ƒBˆ
+NÃBŸCB

@@ -22,12 +22,32 @@ async function member(label) {
   return {client,id:user.id,email,password};
 }
 const A=await member("fixture-a"), B=await member("fixture-b");
-for(const bucket of ["tortoise-growth-photos","tortoise-post-images"]) ok(await admin.storage.createBucket(bucket));
+for(const bucket of ["tortoise-growth-photos","tortoise-post-images"]) {
+  const current=await admin.storage.getBucket(bucket);
+  if(current.error) ok(await admin.storage.createBucket(bucket));
+  else if(bucket==="tortoise-post-images") assert.equal(current.data.public,false);
+}
 function upload(m,bucket,name){return m.client.storage.from(bucket).upload(m.id+"/"+name,new Uint8Array([1,2,3]),{contentType:"image/png"})}
 const gallery="tortoise-post-images",diary="tortoise-growth-photos";
-ok(await upload(A,gallery,"post.png"));ok(await upload(A,diary,"growth.png"));ok(await upload(B,gallery,"keep.png"));
+const guest=createClient(url,process.env.ANON_KEY,options);
+ok(await upload(A,gallery,"post.png"));ok(await upload(A,diary,"growth.png"));ok(await upload(B,gallery,"keep.png"));ok(await upload(A,gallery,"unlinked.png"));ok(await upload(B,gallery,"unlinked.png"));
 const post=ok(await A.client.from("tortoise_posts").insert({author_id:A.id,title:"A original",content:"A private text",image_paths:[A.id+"/post.png"]}).select().single());
 const bPost=ok(await B.client.from("tortoise_posts").insert({author_id:B.id,title:"B original",content:"B post remains",image_paths:[B.id+"/keep.png"]}).select().single());
+const homeLatest=ok(await guest.rpc("browse_tortoise_posts",{
+  p_category:"all",p_query:"",p_sort:"newest",p_page:1,p_page_size:5,p_recent_only:false,p_photos_only:false
+}));
+const homePopular=ok(await guest.rpc("browse_tortoise_posts",{
+  p_category:"all",p_query:"",p_sort:"popular",p_page:1,p_page_size:5,p_recent_only:true,p_photos_only:false
+}));
+assert.ok(homeLatest.some(row=>row.id===bPost.id),"homepage latest feed must include a current post");
+assert.ok(homePopular.length>0 && homePopular.every(row=>Date.now()-Date.parse(row.created_at)<7*24*60*60*1000),"homepage popular feed must be recent");
+const signedPost=ok(await guest.storage.from(gallery).createSignedUrl(A.id+"/post.png",60));
+assert.equal((await fetch(signedPost.signedUrl)).status,200,"anonymous visitors can read a linked public-post photo through a signed URL");
+const publicPostUrl=guest.storage.from(gallery).getPublicUrl(A.id+"/post.png").data.publicUrl;
+assert.notEqual((await fetch(publicPostUrl)).status,200,"private bucket rejects the legacy public URL");
+assert.ok((await guest.storage.from(gallery).createSignedUrl(A.id+"/unlinked.png",60)).error,"unlinked uploads cannot receive an anonymous signed URL");
+ok(await A.client.from("tortoise_posts").update({image_paths:[A.id+"/post.png",B.id+"/unlinked.png"]}).eq("id",post.id));
+assert.ok((await guest.storage.from(gallery).createSignedUrl(B.id+"/unlinked.png",60)).error,"a post cannot expose another member's unlinked upload by forging its path");
 ok(await admin.from("reviews").insert({user_id:A.id,game_id:"withdrawal-probe",score:8,title:"합성 GAMELOG 리뷰",body:"회원 탈퇴 연쇄 삭제 검증용 합성 리뷰"}));
 const standaloneComment=ok(await admin.from("tortoise_comments").insert({author_id:A.id,post_id:bPost.id,nickname:"회원 A",content:"탈퇴 시 삭제되어야 하는 단독 댓글"}).select().single());
 assert.equal(ok(await A.client.rpc("increment_tortoise_post_view",{target_post_id:bPost.id})),1);
@@ -46,13 +66,13 @@ ok(await A.client.from("tortoise_notifications").update({read_at:new Date().toIS
 assert.ok(ok(await A.client.from("tortoise_notifications").select("read_at").eq("id",notice.id).single()).read_at);
 assert.ok((await B.client.from("tortoise_notifications").update({post_title:"침범"}).eq("id",notice.id)).error);
 ok(await A.client.from("lt_blocks").insert({member_id:B.id}));
-const guest=createClient(url,process.env.ANON_KEY,options);
 assert.deepEqual(ok(await A.client.from("tortoise_posts").select("id").eq("id",bPost.id)),[]);
 const directlyBlockedComments=ok(await A.client.from("tortoise_comments").select("author_id").eq("post_id",post.id));
 assert.ok(!directlyBlockedComments.some(row=>row.author_id===B.id));
 const directBlockedNotice=await A.client.from("tortoise_notifications").select("id").eq("recipient_id",A.id).eq("comment_id",reply.id);
 assert.ok(!directBlockedNotice.error,JSON.stringify(directBlockedNotice.error));
 assert.deepEqual(directBlockedNotice.data,[]);
+assert.ok((await A.client.storage.from(gallery).createSignedUrl(B.id+"/keep.png",60)).error,"a blocker cannot sign a blocked member's photo");
 assert.deepEqual(ok(await A.client.rpc("get_tortoise_post_authors",{p_post_ids:[bPost.id]})),[]);
 assert.deepEqual(ok(await guest.from("tortoise_posts").select("id").eq("id",bPost.id)),[{id:bPost.id}]);
 assert.ok(ok(await guest.from("tortoise_comments").select("id").eq("post_id",post.id)).some(row=>row.id===reply.id));
@@ -81,6 +101,7 @@ for(const key of ["members","members_today","members_week","posts","comments","r
   assert.ok(Object.hasOwn(dashboard,key),`dashboard missing ${key}`);
 assert.equal(dashboard.daily_activity.length,7);
 assert.ok(dashboard.recent_members.every(row=>!Object.hasOwn(row,"email")&&!Object.hasOwn(row,"id")));
+assert.equal((await A.client.rpc("get_tortoise_withdrawal_queue")).error?.code,"42501","ordinary members cannot read the withdrawal queue");
 assert.deepEqual(ok(await A.client.from("lt_reports").select("id,status").eq("target",post.id)),[]);
 const queuedReport=ok(await moderationAdmin.from("lt_reports").select("id,status").eq("target",post.id).single());
 assert.equal(queuedReport.status,"pending");
@@ -208,6 +229,9 @@ ok(await A.client.from("tortoise_notifications").update({read_at:ownNoticeReadAt
   .eq("id",ownNotice.id).eq("recipient_id",A.id));
 const submit=()=>A.client.from("lt_withdrawals").insert({owner_id:A.id});
 ok(await submit());assert.equal((await submit()).error?.code,"23505");
+const pendingQueue=ok(await moderationAdmin.rpc("get_tortoise_withdrawal_queue"));
+assert.equal(pendingQueue.find(row=>row.owner_id===A.id)?.processing_state,"requested");
+assert.equal(pendingQueue.find(row=>row.owner_id===A.id)?.retryable,false);
 const pendingPost=await A.client.from("tortoise_posts").insert({author_id:A.id,title:"대기 중 쓰기",content:"차단되어야 합니다"});assertWithdrawalWriteBlocked(pendingPost);
 const pendingPhoto=await upload(A,gallery,"pending.png");assert.ok(pendingPhoto.error);
 const pendingProfile=await A.client.auth.updateUser({data:{nickname:"탈퇴 대기 중 변경"}});assert.ok(pendingProfile.error);
@@ -258,6 +282,9 @@ const [prepared,race]=await Promise.all([admin.rpc("lt_prepare_withdrawal",{memb
 const late=await upload(A,gallery,"late.png");assert.ok(late.error);
 console.log("Concurrent upload:",race.error?"blocked":"committed before preparation");
 assert.ok(ok(await admin.from("lt_withdrawals").select("prepared_at").eq("owner_id",A.id).single()).prepared_at);
+const preparedQueue=ok(await moderationAdmin.rpc("get_tortoise_withdrawal_queue"));
+assert.equal(preparedQueue.find(row=>row.owner_id===A.id)?.processing_state,"privacy_prepared");
+assert.equal(preparedQueue.find(row=>row.owner_id===A.id)?.retryable,true);
 assert.deepEqual(ok(await admin.from("lt_blocks").select("owner_id,member_id").or(`owner_id.eq.${A.id},member_id.eq.${A.id}`)),[]);
 assert.deepEqual(ok(await admin.from("lt_reports").select("id").eq("reporter",A.id)),[]);
 const activeSession=ok(await A.client.auth.getUser()).user;
@@ -293,6 +320,7 @@ assertWithdrawalWriteBlocked(await A.client.from("lt_blocks").insert({
 console.log("PASS: authenticated session remains valid during retry, but all guarded content and safety writes are rejected");
 const preparedPost=ok(await admin.from("tortoise_posts").select().eq("id",post.id).single());
 assert.equal(preparedPost.author_id,null);assert.equal(preparedPost.title,"탈퇴한 회원의 글");assert.equal(preparedPost.content,"작성자가 탈퇴하여 내용이 삭제되었습니다.");assert.deepEqual(preparedPost.image_paths,[]);
+assert.ok((await guest.storage.from(gallery).createSignedUrl(A.id+"/post.png",60)).error,"privacy preparation denies new photo URLs before Storage cleanup");
 const preparedComments=ok(await admin.from("tortoise_comments").select().eq("post_id",post.id));
 assert.deepEqual(ok(await admin.from("tortoise_comments").select("id").eq("id",standaloneComment.id)),[]);
 const preparedStub=preparedComments.find(c=>c.id===parent.id);assert.equal(preparedStub.author_id,null);assert.equal(preparedStub.nickname,"탈퇴한 회원");assert.equal(preparedStub.content,"탈퇴한 회원의 댓글입니다.");
