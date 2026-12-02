@@ -51,7 +51,7 @@ function parseEmail(message) {
   walk(message);
   const body = strings.map(({ value }) => value).join("\n");
   const code = body.match(/One-time code:\s*([0-9]{8})/i)?.[1];
-  const tokenHash = body.match(/Token hash:\s*([A-Za-z0-9_-]+)/i)?.[1];
+  const tokenHash = body.match(/[?&]token=([A-Za-z0-9_-]+)/i)?.[1];
   if (!code || !tokenHash) {
     // Keep diagnostics useful without ever printing an address, OTP, token hash, URL, or message body.
     const safeShape = {
@@ -61,7 +61,7 @@ function parseEmail(message) {
       hasTemplateLabel: /One-time code:/i.test(body),
       hasEightDigitLabel: /One-time code:\s*[0-9]{8}(?![0-9])/i.test(body),
       hasOtpLikeRun: /\b[0-9]{6,10}\b/.test(body),
-      hasLinkTokenLabel: /Token hash:/i.test(body),
+      hasLinkToken: /[?&]token=[A-Za-z0-9_-]+/i.test(body),
       hasConfirmationUrl: /ConfirmationURL|auth\/v1\/verify/i.test(body),
     };
     console.error(`Sanitized Mailpit shape: ${JSON.stringify(safeShape)}`);

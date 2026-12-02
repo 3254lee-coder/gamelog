@@ -34,7 +34,7 @@ setToml("auth.email", "otp_expiry", "2");
 
 const templateDir = join(project, "supabase", "templates");
 await mkdir(templateDir, { recursive: true });
-const template = (label) => `<!doctype html><html><body><p>${label}</p><a href="{{ .ConfirmationURL }}">이메일 확인</a><p>One-time code: {{ .Token }}</p><p>Token hash: {{ .TokenHash }}</p></body></html>`;
+const template = (label) => `<!doctype html><html><body><p>${label}</p><a href="{{ .ConfirmationURL }}">이메일 확인</a><p>One-time code: {{ .Token }}</p></body></html>`;
 await writeFile(join(templateDir, "confirmation.html"), template("가입 확인"));
 await writeFile(join(templateDir, "recovery.html"), template("비밀번호 재설정"));
 setToml("auth.email.template.confirmation", "subject", '"LIKE TURTLE local signup test"');
