@@ -64,20 +64,20 @@ before_retry="$(fingerprint)"
 supabase migration up --local
 [[ "$(fingerprint)" == "$before_retry" ]]
 [[ "$(object_fingerprint)" == "$original_objects" ]]
-cat > "$workdir/supabase/migrations/015_release_failure_probe.sql" <<'SQL'
+cat > "$workdir/supabase/migrations/016_release_failure_probe.sql" <<'SQL'
 begin;
 create table public.lt_release_failure_probe(id integer);
 select 1 / 0;
 commit;
 SQL
 if supabase migration up --local > "$workdir/expected-error.log" 2>&1; then
-  echo 'Failure injection should have stopped migration 015'
+  echo 'Failure injection should have stopped migration 016'
   exit 1
 fi
 grep -q 'division by zero' "$workdir/expected-error.log"
-[[ "$(db -qAt -c "select to_regclass('public.lt_release_failure_probe') is null and not exists(select from supabase_migrations.schema_migrations where version='015')")" == t ]]
+[[ "$(db -qAt -c "select to_regclass('public.lt_release_failure_probe') is null and not exists(select from supabase_migrations.schema_migrations where version='016')")" == t ]]
 [[ "$(fingerprint)" == "$before_retry" ]]
-rm -- "$workdir/supabase/migrations/015_release_failure_probe.sql"
+rm -- "$workdir/supabase/migrations/016_release_failure_probe.sql"
 printf '%s\n' 'PASS: CLI no-op rerun and failed migration rollback preserve catalog and tracked versions'
 db -c "notify pgrst, 'reload schema'" >/dev/null
 node "$root/tests/release-preflight/storage.mjs" after
