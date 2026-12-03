@@ -134,10 +134,7 @@ export function AccountSafety() {
     if (
       !db ||
       !password ||
-      busy ||
-      !window.confirm(
-        "계정, 성장 기록, 사진과 작성 내용이 삭제됩니다. 다른 회원의 답글이 연결된 자리는 익명으로 남습니다. 본인 확인 후 탈퇴를 요청할까요?",
-      )
+      busy
     )
       return;
     setBusy(true);
@@ -155,6 +152,9 @@ export function AccountSafety() {
         setMsg("비밀번호를 확인해 주세요.");
         return;
       }
+      if (!window.confirm(
+        "본인 확인이 완료되었습니다. 계정, 작성한 원문과 사진, 성장 기록 및 연결된 리뷰를 삭제합니다. 이 작업은 되돌릴 수 없습니다. 다른 회원의 답글을 연결하는 데 필요한 익명 자리만 남습니다. 탈퇴하시겠습니까?",
+      )) return;
       const { error } = await db
         .from("lt_withdrawals")
         .insert({ owner_id: userId });

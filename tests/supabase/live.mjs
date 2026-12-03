@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { processVerifiedWithdrawal } from "../../lib/withdrawal-runner.mjs";
+import { processVerifiedWithdrawal, processWitnessedWithdrawal } from "../../lib/withdrawal-runner.mjs";
 
 const url = process.env.API_URL;
 assert.ok(["http://127.0.0.1:54321","http://localhost:54321"].includes(url));
@@ -305,6 +305,14 @@ assert.equal(ok(await admin.from("tortoise_posts").select("content").eq("id",cPo
 console.log("PASS: direct administrator Auth deletion without a prepared request is blocked without data loss");
 
 assert.ok(ok(await A.client.auth.getUser()).user.id===A.id);
+await assert.rejects(processWitnessedWithdrawal(admin,A.id,3,async()=>{
+  throw new Error("synthetic Witness unavailable");
+}),/Witness unavailable/);
+assert.equal(ok(await admin.from("tortoise_posts").select("author_id").eq("id",post.id).single()).author_id,A.id);
+assert.equal(ok(await admin.from("lt_withdrawals").select("prepared_at").eq("owner_id",A.id).single()).prepared_at,null);
+assert.ok((await admin.storage.from(gallery).download(A.id+"/post.png")).data);
+assert.equal(ok(await admin.auth.admin.getUserById(A.id)).user.id,A.id);
+console.log("PASS: Witness failure leaves queued request, original post, Storage and Auth intact");
 ok(await admin.from("lt_test_hold").insert({owner_id:A.id}));
 const [prepared,race]=await Promise.all([admin.rpc("lt_prepare_withdrawal",{member:A.id}),upload(A,gallery,"race.png")]);ok(prepared);
 const late=await upload(A,gallery,"late.png");assert.ok(late.error);

@@ -1,5 +1,5 @@
 // Operator-only. Supply credentials in the process environment, never in the client.
-import { processVerifiedWithdrawal } from "../lib/withdrawal-runner.mjs";
+import { processWitnessedWithdrawal, withWithdrawalExecutionLock } from "../lib/withdrawal-runner.mjs";
 import {
   appendWithdrawalTombstone,
   assertLedgerOutsideRoot,
@@ -63,17 +63,19 @@ async function main() {
   const db = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  await processVerifiedWithdrawal(db, member, Infinity, async () => {
-    await appendWithdrawalTombstone(
-      ledgerPath,
-      member,
-      tombstoneKey,
-      project,
-      headPath,
-      new Date().toISOString(),
-      witnessPath,
-    );
-  });
+  await withWithdrawalExecutionLock(ledgerPath, () =>
+    processWitnessedWithdrawal(db, member, Infinity, async () => {
+      await appendWithdrawalTombstone(
+        ledgerPath,
+        member,
+        tombstoneKey,
+        project,
+        headPath,
+        new Date().toISOString(),
+        witnessPath,
+      );
+    })
+  );
   console.log("탈퇴 처리가 완료되었습니다.");
 }
 main().catch((error) => {

@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { processVerifiedWithdrawal } from "@/lib/withdrawal-runner.mjs";
+import { processWitnessedWithdrawal, withWithdrawalExecutionLock } from "@/lib/withdrawal-runner.mjs";
 import { appendWithdrawalTombstone, assertLedgerOutsideRoot, assertWitnessIndependent, parseLedgerKey } from "@/lib/withdrawal-tombstones.mjs";
 
 export async function POST(request: Request) {
@@ -34,9 +34,12 @@ export async function POST(request: Request) {
     await assertLedgerOutsideRoot(headPath, backupRoot);
     await assertLedgerOutsideRoot(witnessPath, backupRoot);
     await assertWitnessIndependent(witnessPath, ledgerPath, headPath, backupRoot);
-    const done = await processVerifiedWithdrawal(db, data.user.id, 3, async () => {
-      await appendWithdrawalTombstone(ledgerPath, data.user.id, ledgerKey, ledgerScope, headPath, new Date().toISOString(), witnessPath);
-    });
+    const member = data.user.id;
+    const done = await withWithdrawalExecutionLock(ledgerPath, () =>
+      processWitnessedWithdrawal(db, member, 3, async () => {
+        await appendWithdrawalTombstone(ledgerPath, member, ledgerKey, ledgerScope, headPath, new Date().toISOString(), witnessPath);
+      })
+    );
     return Response.json(
       { status: done ? "complete" : "queued" },
       { status: done ? 200 : 202 },

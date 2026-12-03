@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { processVerifiedWithdrawal } from "../lib/withdrawal-runner.mjs";
+import { processVerifiedWithdrawal, processWitnessedWithdrawal, withWithdrawalExecutionLock } from "../lib/withdrawal-runner.mjs";
 import {
   appendWithdrawalTombstone,
   initializeTombstoneLedger,
@@ -18,6 +18,53 @@ const syntheticScope = "abcdefghijklmnopqrst";
 const memberA = "11111111-1111-4111-8111-111111111111";
 const memberB = "22222222-2222-4222-8222-222222222222";
 const memberC = "33333333-3333-4333-8333-333333333333";
+
+test("withdrawal execution lock rejects overlapping work and releases after failure", async () => {
+  const files = await fixturePaths();
+  try {
+    await assert.rejects(withWithdrawalExecutionLock(files.ledger, async () => {
+      await assert.rejects(withWithdrawalExecutionLock(files.ledger, async () => {
+        assert.fail("duplicate worker started");
+      }), { code: "EEXIST" });
+      throw new Error("synthetic worker failure");
+    }), /synthetic worker failure/);
+    assert.equal(await withWithdrawalExecutionLock(files.ledger, async () => "acquired"), "acquired");
+  } finally {
+    await rm(files.root, { recursive: true, force: true });
+  }
+});
+
+test("automatic withdrawal requires a pending request and its independent record before mutation", async () => {
+  const events = [];
+  let pending = false;
+  let check = { data: { user: { id: memberA } } };
+  const db = {
+    from(table) {
+      assert.equal(table, "lt_withdrawals");
+      return { select: () => ({ eq: (column, member) => {
+        assert.equal(column, "owner_id");
+        assert.equal(member, memberA);
+        return { async maybeSingle() { return { data: pending ? { requested_at: "2026-12-03T00:00:00Z" } : null }; } };
+      } }) };
+    },
+    async rpc(name) { events.push(name); return { data: [] }; },
+    auth: { admin: {
+      async deleteUser() { events.push("delete"); return {}; },
+      async getUserById() { events.push("verify"); return check; },
+    } },
+  };
+  const record = async () => { events.push("witness"); };
+  await assert.rejects(processWitnessedWithdrawal(db, memberA, 3, record), /No verified withdrawal/);
+  pending = true;
+  await assert.rejects(processWitnessedWithdrawal(db, memberA, 3, async () => {
+    throw new Error("Witness unavailable");
+  }), /Witness unavailable/);
+  assert.deepEqual(events, []);
+  await assert.rejects(processWitnessedWithdrawal(db, memberA, 3, record), /Auth deletion could not be verified/);
+  assert.deepEqual(events.splice(0), ["witness", "lt_prepare_withdrawal", "lt_withdrawal_photos", "delete", "verify"]);
+  check = { error: { status: 404, code: "user_not_found" } };
+  assert.equal(await processWitnessedWithdrawal(db, memberA, 3, record), true);
+});
 
 async function fixturePaths() {
   const root = await mkdtemp(path.join(os.tmpdir(), "lt-independent-witness-"));

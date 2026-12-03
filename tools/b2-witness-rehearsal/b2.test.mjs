@@ -47,9 +47,16 @@ test("operator adapter stops deletion on a lost receipt and gates recovery repla
     let photos = [{ bucket: "tortoise-post-images", path: member + "/synthetic.png" }];
     return {
       calls,
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => {
+        calls.push("pending-request");
+        return { data: { requested_at: new Date(now).toISOString() } };
+      } }) }) }),
       async rpc(name) { calls.push(name); return { data: photos }; },
       storage: { from: () => ({ async remove() { calls.push("storage"); photos = []; return {}; } }) },
-      auth: { admin: { async deleteUser(id) { calls.push(id); return {}; } } },
+      auth: { admin: {
+        async deleteUser(id) { calls.push(id); return {}; },
+        async getUserById() { return { error: { status: 404, code: "user_not_found" } }; },
+      } },
     };
   };
   const db = newDatabase();
@@ -59,7 +66,7 @@ test("operator adapter stops deletion on a lost receipt and gates recovery repla
   state.fail = "";
   state.loseReply = true;
   await assert.rejects(adapter.process(db, member), /communication failed/);
-  assert.deepEqual(db.calls, ["lt_prepare_withdrawal"]);
+  assert.deepEqual(db.calls, ["pending-request"]);
   assert.equal(state.versions.length, 2);
   state.loseReply = false;
   await adapter.process(db, member);
@@ -217,11 +224,17 @@ test("multi-host gate rejects uncoordinated writers and a stale host after the f
   const prepared = new Promise((resolve) => { signalPrepared = resolve; });
   const continueFirst = new Promise((resolve) => { release = resolve; });
   const firstRun = first.process({
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({
+      data: { requested_at: new Date(now).toISOString() },
+    }) }) }) }),
     async rpc(name) {
       if (name === "lt_prepare_withdrawal") { signalPrepared(); await continueFirst; }
       return { data: [] };
     },
-    auth: { admin: { async deleteUser() { return {}; } } },
+    auth: { admin: {
+      async deleteUser() { return {}; },
+      async getUserById() { return { error: { status: 404, code: "user_not_found" } }; },
+    } },
   }, member);
   try {
     await Promise.race([prepared, firstRun]);
