@@ -45,11 +45,13 @@ async function readBounded(response, limit) {
 
 export async function openSyntheticB2Witness({
   accountId, bucketId, bucketName, keyId, applicationKey, runId, verifiedFreeAccount,
-  fetchImpl = globalThis.fetch, now = Date.now,
+  fetchImpl = globalThis.fetch, now = Date.now, minimumRemainingRetentionMs = 0,
 }) {
   assert.equal(verifiedFreeAccount, true, "verify the dedicated no-payment test account before connecting");
   assert.match(bucketName ?? "", /^lt-witness-rehearsal-[a-z0-9-]{4,40}$/);
   assert.match(runId ?? "", /^[0-9a-f]{24}$/);
+  assert.ok(Number.isSafeInteger(minimumRemainingRetentionMs) && minimumRemainingRetentionMs >= 0 &&
+    minimumRemainingRetentionMs <= 7 * 86400000, "invalid synthetic Witness retention horizon");
   for (const id of [accountId, bucketId, keyId]) assert.match(id ?? "", /^[a-zA-Z0-9]{8,128}$/);
   if (!/^[!-~]{8,128}$/.test(applicationKey ?? "")) {
     throw new B2RehearsalError("invalid restricted rehearsal application key format");
@@ -138,13 +140,31 @@ export async function openSyntheticB2Witness({
   }
 
   async function verifyRemote(expected, key) {
-    const result = await query("b2_list_file_versions", { bucketId, prefix, maxFileCount: maxEntries + 1 });
-    if (!Array.isArray(result.files) || result.nextFileName || result.nextFileId || result.files.length > maxEntries) {
-      throw new B2RehearsalError("b2_list_file_versions: incomplete or excessive B2 version listing");
+    const versions = [];
+    const cursors = new Set();
+    let cursor = {};
+    for (;;) {
+      const page = await query("b2_list_file_versions", { bucketId, prefix, maxFileCount: maxEntries + 1, ...cursor });
+      if (!Array.isArray(page.files) || versions.length + page.files.length > maxEntries ||
+          (cursor.startFileName && (page.files[0]?.fileName !== cursor.startFileName ||
+            page.files[0]?.fileId !== cursor.startFileId))) {
+        throw new B2RehearsalError("b2_list_file_versions: incomplete or excessive B2 version listing");
+      }
+      versions.push(...page.files);
+      if (page.nextFileName == null && page.nextFileId == null) break;
+      const { nextFileName, nextFileId } = page;
+      const cursorKey = JSON.stringify([nextFileName, nextFileId]);
+      if (!page.files.length || versions.length >= maxEntries ||
+          typeof nextFileName !== "string" || !nextFileName.startsWith(prefix) ||
+          typeof nextFileId !== "string" || !nextFileId || cursors.has(cursorKey)) {
+        throw new B2RehearsalError("b2_list_file_versions: incomplete or excessive B2 version listing");
+      }
+      cursors.add(cursorKey);
+      cursor = { startFileName: nextFileName, startFileId: nextFileId };
     }
     const seen = new Set();
     const contents = [];
-    for (const [seq, version] of result.files.entries()) {
+    for (const [seq, version] of versions.entries()) {
       if (!(version?.action === "upload" && !seen.has(version.fileName) && version.fileName === uploadName(seq) &&
             typeof version.fileId === "string" && version.fileId && Number.isSafeInteger(version.contentLength) &&
             version.contentLength > 0 && version.contentLength <= maxRecordBytes)) {
@@ -153,7 +173,8 @@ export async function openSyntheticB2Witness({
       seen.add(version.fileName);
       const retention = version.fileRetention;
       if (!(retention?.isClientAuthorizedToRead === true && retention.value?.mode === "compliance" &&
-            Number.isSafeInteger(retention.value.retainUntilTimestamp) && retention.value.retainUntilTimestamp > now())) {
+            Number.isSafeInteger(retention.value.retainUntilTimestamp) &&
+            retention.value.retainUntilTimestamp > now() + minimumRemainingRetentionMs)) {
         throw new B2RehearsalError("b2_list_file_versions: B2 version lacks active Compliance retention");
       }
       const url = b2Url(api.downloadUrl, "b2_download_file_by_id");

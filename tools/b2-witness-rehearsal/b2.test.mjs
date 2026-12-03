@@ -113,6 +113,14 @@ function fixture() {
         }] });
       case "b2_list_file_versions":
         assert.equal(url.searchParams.get("prefix"), prefix);
+        if (state.paginated && versions.length > 1) {
+          if (!url.searchParams.has("startFileName")) {
+            return json({ files: versions.slice(0, 1), nextFileName: versions[1].fileName, nextFileId: versions[1].fileId });
+          }
+          assert.equal(url.searchParams.get("startFileName"), versions[1].fileName);
+          assert.equal(url.searchParams.get("startFileId"), versions[1].fileId);
+          return json({ files: state.skipCursor ? [] : versions.slice(1), nextFileName: null, nextFileId: null });
+        }
         return json({ files: versions, nextFileName: state.truncated ? prefix + "another.json" : null, nextFileId: null });
       case "b2_download_file_by_id":
         return new Response(contents.get(url.searchParams.get("fileId")));
@@ -150,6 +158,81 @@ async function witnessText(t) {
   await appendWithdrawalTombstone(ledger, randomUUID(), key, SYNTHETIC_SCOPE, head, at, witness);
   return { key, genesis, latest: await readFile(witness, "utf8") };
 }
+
+test("verifies bounded pages and blocks a missing cursor version, cross-page fork or replacement HMAC key", async (t) => {
+  const { key, genesis, latest } = await witnessText(t);
+  const state = fixture();
+  const remote = await openSyntheticB2Witness({ ...options, fetchImpl: state.fetchImpl });
+  await remote.sync(genesis, key, { initialize: true });
+  await remote.sync(latest, key);
+  state.paginated = true;
+  await remote.verify(latest, key);
+  const longerRecoveryWindow = await openSyntheticB2Witness({
+    ...options, fetchImpl: state.fetchImpl, minimumRemainingRetentionMs: 2 * 86400000,
+  });
+  await assert.rejects(longerRecoveryWindow.verify(latest, key), /lacks active Compliance retention/);
+  state.skipCursor = true;
+  await assert.rejects(remote.verify(latest, key), /incomplete/);
+  state.skipCursor = false;
+  await assert.rejects(remote.verify(latest, randomBytes(32)), /signature verification failed/);
+  await remote.verify(latest, key);
+  state.versions.splice(1, 0, { ...state.versions[0], fileId: "another-host-version" });
+  await assert.rejects(remote.verify(latest, key), /shadowed, or duplicate/);
+});
+
+test("multi-host gate rejects uncoordinated writers and a stale host after the first writer commits", async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), "lt-multi-host-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const key = randomBytes(32);
+  const scope = SYNTHETIC_SCOPE;
+  const backupRoot = path.join(root, "backups");
+  await mkdir(backupRoot);
+  const paths = (host) => ({ ledgerPath: path.join(root, host, "ledger"), headPath: path.join(root, host, "head") });
+  const a = paths("a");
+  const b = paths("b");
+  await initializeTombstoneLedger(a.ledgerPath, key, scope, a.headPath);
+  await mkdir(path.dirname(b.ledgerPath));
+  await writeFile(b.ledgerPath, await readFile(a.ledgerPath));
+  await writeFile(b.headPath, await readFile(a.headPath));
+  const witness = path.join(root, "witness");
+  await initializeWithdrawalWitness(witness, a.ledgerPath, key, scope, a.headPath);
+  const state = fixture();
+  const connect = () => openSyntheticB2Witness({ ...options, fetchImpl: state.fetchImpl });
+  const transport = await connect();
+  await transport.sync(await readFile(witness, "utf8"), key, { initialize: true });
+  const shared = { backupRoot, key, scope, multiHost: true };
+  assert.throws(() => createRemoteWithdrawalWitness({ ...shared, ...a, transport }), /shared coordinator/);
+  let held = false;
+  const coordinator = { async runExclusive(scopeKey, action) {
+    assert.equal(scopeKey, scope);
+    if (held) throw new Error("writer already holds scope");
+    held = true;
+    try { return await action(); } finally { held = false; }
+  } };
+  const first = createRemoteWithdrawalWitness({ ...shared, ...a, transport, coordinator });
+  const second = createRemoteWithdrawalWitness({ ...shared, ...b, transport: await connect(), coordinator });
+  const member = randomUUID();
+  let signalPrepared;
+  let release;
+  const prepared = new Promise((resolve) => { signalPrepared = resolve; });
+  const continueFirst = new Promise((resolve) => { release = resolve; });
+  const firstRun = first.process({
+    async rpc(name) {
+      if (name === "lt_prepare_withdrawal") { signalPrepared(); await continueFirst; }
+      return { data: [] };
+    },
+    auth: { admin: { async deleteUser() { return {}; } } },
+  }, member);
+  try {
+    await Promise.race([prepared, firstRun]);
+    await assert.rejects(second.process({}, randomUUID()), /already holds scope/);
+  } finally {
+    release();
+    await firstRun;
+  }
+  await assert.rejects(second.process({}, randomUUID()), /rollback detected/);
+  assert.equal(state.versions.length, 2);
+});
 
 test("reads pinned versions, survives a lost receipt without duplicate writes, blocks joint local rollback", async (t) => {
   const state = fixture();

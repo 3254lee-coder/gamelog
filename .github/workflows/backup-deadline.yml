@@ -1,0 +1,21 @@
+name: Windows backup deadline observer
+on:
+  push:
+    branches: [dev/web-readiness]
+    paths:
+      - '.github/workflows/backup-deadline.yml'
+      - 'scripts/check-backup-deadline.ps1'
+      - 'tests/backup-deadline.test.ps1'
+permissions:
+  contents: read
+jobs:
+  deadline-fixture:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Detect missed backup windows without the backup process
+        shell: pwsh
+        run: ./tests/backup-deadline.test.ps1
