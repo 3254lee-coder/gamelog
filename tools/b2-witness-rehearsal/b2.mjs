@@ -8,7 +8,6 @@ const capabilities = ["listBuckets", "listFiles", "readBucketRetentions", "readF
 const maxEntries = 4;
 const maxRecordBytes = 4096;
 const maxRequests = 72;
-const dayMs = 24 * 60 * 60 * 1000;
 
 export class B2RehearsalError extends Error {}
 
