@@ -1,0 +1,24 @@
+name: B2 Witness rehearsal tests
+on:
+  push:
+    branches: [dev/web-readiness]
+    paths:
+      - '.github/workflows/b2-witness.yml'
+      - 'tools/b2-witness-rehearsal/**'
+      - 'lib/withdrawal-tombstones.mjs'
+      - 'tests/withdrawal-tombstones.test.mjs'
+permissions:
+  contents: read
+jobs:
+  witness-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run B2 mocks and local ledger regression
+        run: env -u LT_WITNESS_TEST_ROOT node --test tools/b2-witness-rehearsal/b2.test.mjs tests/withdrawal-tombstones.test.mjs
