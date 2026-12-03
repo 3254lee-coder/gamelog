@@ -1,0 +1,81 @@
+name: Managed Storage fixture SQL
+on:
+  push:
+    branches: [dev/web-readiness]
+    paths:
+      - '.github/workflows/managed-storage-fixture.yml'
+      - 'tests/managed-fixture/**'
+      - 'docs/managed-storage-policy-audit.md'
+      - 'docs/operational-migration-runbook.md'
+permissions:
+  contents: read
+jobs:
+  fixture-sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Replay the isolated fixture correction
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          {
+            cat <<'SQL'
+          create schema auth;
+          create schema storage;
+          create role authenticated;
+          create function auth.uid() returns uuid language sql
+          as 'select ''00000000-0000-0000-0000-000000000001''::uuid';
+          create table storage.objects (bucket_id text, owner_id text);
+          alter table storage.objects enable row level security;
+          grant usage on schema storage, auth to authenticated;
+          grant select on storage.objects to authenticated;
+          create policy fixture_owner_select on storage.objects
+          for select to authenticated using (owner_id = (select auth.uid())::text);
+          insert into storage.objects values
+            ('tortoise-post-images', auth.uid()::text),
+            ('tortoise-growth-photos', auth.uid()::text),
+            ('fixture-other', auth.uid()::text),
+            ('fixture-other', '00000000-0000-0000-0000-000000000002');
+          set role authenticated;
+          do $$
+          begin
+            if (select count(*) from storage.objects) <> 3 then
+              raise exception 'Fixture baseline did not grant owner reads on all buckets';
+            end if;
+          end $$;
+          reset role;
+          begin;
+          SQL
+            cat tests/managed-fixture/managed-fixture-storage-policy.sql
+            cat <<'SQL'
+          commit;
+          set role authenticated;
+          do $$
+          begin
+            if (select array_agg(bucket_id) from storage.objects)
+               is distinct from array['fixture-other']::text[] then
+              raise exception 'Fixture policy escaped the expected bucket scope';
+            end if;
+          end $$;
+          reset role;
+          do $$
+          begin
+            if (select count(*) from storage.objects) <> 4 then
+              raise exception 'Fixture correction changed existing rows';
+            end if;
+          end $$;
+          SQL
+          } | docker exec -i "$POSTGRES_CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1
