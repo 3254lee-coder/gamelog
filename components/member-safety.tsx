@@ -155,25 +155,28 @@ export function AccountSafety() {
       if (!window.confirm(
         "본인 확인이 완료되었습니다. 계정, 작성한 원문과 사진, 성장 기록 및 연결된 리뷰를 삭제합니다. 이 작업은 되돌릴 수 없습니다. 다른 회원의 답글을 연결하는 데 필요한 익명 자리만 남습니다. 탈퇴하시겠습니까?",
       )) return;
-      const { error } = await db
-        .from("lt_withdrawals")
-        .insert({ owner_id: userId });
-      if (error && error.code !== "23505") {
-        setMsg("요청하지 못했습니다. 다시 시도해 주세요.");
-        return;
-      }
+      if (!auth.data.session) return;
       let complete = false;
-      if (auth.data.session) {
-        try {
-          const response = await fetch("/api/account/withdrawal", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${auth.data.session.access_token}` },
-          });
-          const result = await response.json().catch(() => null);
-          complete = response.ok && result?.status === "complete";
-        } catch {
-          // The durable request is already recorded; keep the browser signed out.
-        }
+      let accepted = false;
+      try {
+        const response = await fetch("/api/account/withdrawal", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${auth.data.session.access_token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ member: userId }),
+        });
+        const result = await response.json().catch(() => null);
+        complete = response.ok && result?.status === "complete";
+        accepted = complete || result?.status === "queued" || result?.status === "pending-review";
+      } catch {
+        // A disconnect can occur after admission; confirm the durable row below.
+      }
+      if (!accepted) {
+        const pending = await db.from("lt_withdrawals").select("requested_at").maybeSingle();
+        accepted = Boolean(pending.data?.requested_at);
+      }
+      if (!accepted) {
+        setMsg("탈퇴 요청의 접수 여부를 확인하지 못했습니다. 다시 확인해 주세요.");
+        return;
       }
       await db.auth.signOut({ scope: "local" });
       window.location.assign(complete ? "/login?withdrawal=complete" : "/login?withdrawal=pending");

@@ -8,7 +8,7 @@ import {
   appendWithdrawalTombstone, initializeTombstoneLedger, initializeWithdrawalWitness,
 } from "../../lib/withdrawal-tombstones.mjs";
 import { openSyntheticB2Witness, SYNTHETIC_PREFIX, SYNTHETIC_SCOPE } from "./b2.mjs";
-import { createRemoteWithdrawalWitness } from "../../lib/remote-withdrawal-witness.mjs";
+import { createRemoteWithdrawalWitness, drainVerifiedWithdrawals } from "../../lib/remote-withdrawal-witness.mjs";
 import { processVerifiedWithdrawal } from "../../lib/withdrawal-runner.mjs";
 
 const now = Date.parse("2026-12-02T00:00:00Z");
@@ -20,6 +20,34 @@ const options = {
 const prefix = SYNTHETIC_PREFIX + options.runId + "/";
 const json = (value) => new Response(JSON.stringify(value));
 const allowed = ["writeFiles", "readFileRetentions", "listBuckets", "readFiles", "listFiles", "readBucketRetentions"];
+
+test("a fresh queue cycle resumes durable work after a Witness outage", async () => {
+  const member = randomUUID();
+  const pending = [{ owner_id: member }];
+  const attempts = [];
+  const db = { from(table) {
+    assert.equal(table, "lt_withdrawals");
+    return {
+      select(column) { assert.equal(column, "owner_id"); return this; },
+      not(column, operator, value) {
+        assert.deepEqual([column, operator, value], ["reauthenticated_at", "is", null]);
+        return this;
+      },
+      order() { return this; },
+      async limit() { return { data: [...pending] }; },
+    };
+  } };
+  await assert.rejects(drainVerifiedWithdrawals(db, { async process(_db, id) {
+    attempts.push(id);
+    throw new Error("Witness unavailable");
+  } }), /Witness unavailable/);
+  assert.equal(await drainVerifiedWithdrawals(db, { async process(_db, id) {
+    attempts.push(id);
+    pending.shift();
+    return true;
+  } }), 1);
+  assert.deepEqual(attempts, [member, member]);
+});
 
 test("operator adapter stops deletion on a lost receipt and gates recovery replay on exact remote history", async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), "lt-remote-operator-"));
@@ -49,7 +77,7 @@ test("operator adapter stops deletion on a lost receipt and gates recovery repla
       calls,
       from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => {
         calls.push("pending-request");
-        return { data: { requested_at: new Date(now).toISOString() } };
+        return { data: { requested_at: new Date(now).toISOString(), reauthenticated_at: new Date(now).toISOString() } };
       } }) }) }),
       async rpc(name) { calls.push(name); return { data: photos }; },
       storage: { from: () => ({ async remove() { calls.push("storage"); photos = []; return {}; } }) },
@@ -74,6 +102,8 @@ test("operator adapter stops deletion on a lost receipt and gates recovery repla
   assert.ok(db.calls.includes("storage") && db.calls.includes(member));
 
   const recovery = createRemoteWithdrawalWitness({ ledgerPath, headPath, backupRoot, key, scope, transport: await connect() });
+  assert.equal(await recovery.confirmCompleted(db, member), true);
+  assert.equal(await recovery.confirmCompleted({}, active), false);
   const restored = newDatabase();
   state.fail = "b2_list_file_versions";
   await assert.rejects(recovery.recover(() => assert.fail("restore started without remote verification")), /communication failed/);
@@ -225,7 +255,7 @@ test("multi-host gate rejects uncoordinated writers and a stale host after the f
   const continueFirst = new Promise((resolve) => { release = resolve; });
   const firstRun = first.process({
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({
-      data: { requested_at: new Date(now).toISOString() },
+      data: { requested_at: new Date(now).toISOString(), reauthenticated_at: new Date(now).toISOString() },
     }) }) }) }),
     async rpc(name) {
       if (name === "lt_prepare_withdrawal") { signalPrepared(); await continueFirst; }

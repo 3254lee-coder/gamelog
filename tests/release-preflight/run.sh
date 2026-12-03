@@ -49,13 +49,13 @@ done
 supabase migration up --local
 [[ "$(db -qAt -c 'select count(*) from supabase_migrations.schema_migrations')" == 10 ]]
 [[ "$(db -qAt -c "select public from storage.buckets where id='tortoise-post-images'")" == t ]]
-for source in "$root"/supabase/migrations/0{11,12,13,14}_*.sql; do
+for source in "$root"/supabase/migrations/0{11,12,13,14,15}_*.sql; do
   cp "$source" "$workdir/supabase/migrations/"
 done
 supabase migration up --local
 db -f "$root/tests/release-preflight/assertions.sql"
 [[ "$(object_fingerprint)" == "$original_objects" ]]
-printf '%s\n' 'PASS: tracked migration 001–014, staged resume, grants, constraints, RLS, functions, triggers, and unchanged Storage metadata'
+printf '%s\n' 'PASS: tracked migration 001–015, staged resume, grants, constraints, RLS, functions, triggers, and unchanged Storage metadata'
 fingerprint() {
   db -qAt -f "$root/supabase/migration_preflight.sql" |
     node -e 'const fs=require("node:fs");const c=require("node:crypto");const d=JSON.parse(fs.readFileSync(0,"utf8"));delete d.generated_at;console.log(c.createHash("sha256").update(JSON.stringify(d)).digest("hex"))'

@@ -4,19 +4,32 @@ import { appendWithdrawalTombstone, assertLedgerOutsideRoot, assertWitnessIndepe
 
 export async function POST(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (process.env.WITHDRAWAL_PROCESSING_ENABLED !== "true" || !url || !key) {
-    return Response.json({ status: "queued" }, { status: 202 });
-  }
   const token = request.headers
     .get("authorization")
     ?.match(/^Bearer (\S+)$/i)?.[1];
   if (!token) return new Response(null, { status: 401 });
+  if (!url || !anonKey) return Response.json({ status: "unavailable" }, { status: 503 });
+  const requester = createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data, error } = await requester.auth.getUser(token);
+  if (error || !data.user) return new Response(null, { status: 401 });
+  const body = await request.json().catch(() => null);
+  if (body?.member !== data.user.id) return new Response(null, { status: 403 });
+  const admission = await requester.rpc("request_verified_withdrawal");
+  if (admission.error) {
+    const denied = admission.error.code === "42501";
+    return Response.json({ status: denied ? "reauthentication-required" : "unavailable" }, { status: denied ? 403 : 503 });
+  }
+  if (process.env.WITHDRAWAL_PROCESSING_ENABLED !== "true" || !key) {
+    return Response.json({ status: "queued" }, { status: 202 });
+  }
   const db = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data, error } = await db.auth.getUser(token);
-  if (error || !data.user) return new Response(null, { status: 401 });
   const ledgerPath = process.env.WITHDRAWAL_TOMBSTONE_PATH;
   const headPath = process.env.WITHDRAWAL_TOMBSTONE_HEAD_PATH;
   const witnessPath = process.env.WITHDRAWAL_TOMBSTONE_WITNESS_PATH;

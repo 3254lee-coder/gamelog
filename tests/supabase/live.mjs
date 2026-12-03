@@ -255,8 +255,15 @@ assert.ok(beforePendingPrivateRead.turtle.length&&beforePendingPrivateRead.growt
 const ownNoticeReadAt=new Date().toISOString();
 ok(await A.client.from("tortoise_notifications").update({read_at:ownNoticeReadAt})
   .eq("id",ownNotice.id).eq("recipient_id",A.id));
-const submit=()=>A.client.from("lt_withdrawals").insert({owner_id:A.id});
-ok(await submit());assert.equal((await submit()).error?.code,"23505");
+assert.equal((await A.client.from("lt_withdrawals").insert({owner_id:A.id})).error?.code,"42501");
+assert.equal((await A.client.rpc("request_verified_withdrawal",{member:B.id})).error?.code,"PGRST202");
+const submit=()=>A.client.rpc("request_verified_withdrawal");
+ok(await submit());
+const firstAdmission=ok(await admin.from("lt_withdrawals").select("requested_at,reauthenticated_at,reauthentication_session_id").eq("owner_id",A.id).single());
+assert.ok(firstAdmission.reauthenticated_at&&firstAdmission.reauthentication_session_id);
+ok(await submit());
+assert.deepEqual(ok(await admin.from("lt_withdrawals").select("requested_at,reauthenticated_at,reauthentication_session_id").eq("owner_id",A.id).single()),firstAdmission);
+assert.equal((await A.client.from("lt_withdrawals").select("reauthentication_session_id")).error?.code,"42501");
 const pendingQueue=ok(await moderationAdmin.rpc("get_tortoise_withdrawal_queue"));
 assert.equal(pendingQueue.find(row=>row.owner_id===A.id)?.processing_state,"requested");
 assert.equal(pendingQueue.find(row=>row.owner_id===A.id)?.retryable,false);
@@ -399,7 +406,7 @@ const deleted=await admin.auth.admin.getUserById(A.id);
 assert.ok(deleted.error && (deleted.error.status===404 || deleted.error.code==="user_not_found"));
 assert.deepEqual(ok(await admin.from("reviews").select("id").eq("user_id",A.id)),[],"Auth deletion must cascade legacy GAMELOG review");
 assert.equal(ok(await admin.auth.admin.getUserById(B.id)).user.id,B.id);
-ok(await moderationAdmin.from("lt_withdrawals").insert({owner_id:adminUid}));
+ok(await moderationAdmin.rpc("request_verified_withdrawal"));
 const adminWithdrawal=await requestWithdrawal(moderationAdmin,adminUid);
 assert.equal(adminWithdrawal.status,200);
 assert.equal((await adminWithdrawal.json()).status,"complete");

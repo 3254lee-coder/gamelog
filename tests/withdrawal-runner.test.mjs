@@ -44,7 +44,7 @@ test("automatic withdrawal requires a pending request and its independent record
       return { select: () => ({ eq: (column, member) => {
         assert.equal(column, "owner_id");
         assert.equal(member, memberA);
-        return { async maybeSingle() { return { data: pending ? { requested_at: "2026-12-03T00:00:00Z" } : null }; } };
+        return { async maybeSingle() { return { data: pending ? { requested_at: "2026-12-03T00:00:00Z", reauthenticated_at: "2026-12-03T00:00:00Z" } : null }; } };
       } }) };
     },
     async rpc(name) { events.push(name); return { data: [] }; },

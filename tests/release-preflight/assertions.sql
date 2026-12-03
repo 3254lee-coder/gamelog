@@ -1,8 +1,15 @@
 do $check$
 begin
   if (select array_agg(version order by version) from supabase_migrations.schema_migrations)
-     is distinct from array['001','002','003','004','005','006','007','008','009','010','011','012','013','014'] then
+     is distinct from array['001','002','003','004','005','006','007','008','009','010','011','012','013','014','015'] then
     raise exception 'unexpected tracked migration versions';
+  end if;
+
+  if has_any_column_privilege('authenticated','public.lt_withdrawals','INSERT')
+     or has_function_privilege('anon','public.request_verified_withdrawal()','EXECUTE')
+     or not has_function_privilege('authenticated','public.request_verified_withdrawal()','EXECUTE')
+     or has_column_privilege('authenticated','public.lt_withdrawals','reauthentication_session_id','SELECT') then
+    raise exception 'unexpected withdrawal intake or authentication evidence grants';
   end if;
 
   if (select attnotnull from pg_attribute where attrelid='public.tortoise_posts'::regclass

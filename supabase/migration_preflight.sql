@@ -30,6 +30,7 @@ WITH wanted_tables(schema_name, table_name) AS (
     ('lt_withdrawal_photos'),
     ('lt_finish_withdrawal'),
     ('lt_prepare_withdrawal'),
+    ('request_verified_withdrawal'),
     ('lt_block_withdrawal_writes'),
     ('lt_deny_pending_withdrawal_write'),
     ('lt_deny_pending_photo_write'),
