@@ -30,6 +30,7 @@ on:
       - 'supabase/migration_preflight.sql'
       - 'lib/withdrawal-runner.mjs'
       - 'lib/withdrawal-runner.d.mts'
+      - 'lib/remote-withdrawal-witness.mjs'
       - 'lib/withdrawal-tombstones.mjs'
       - 'lib/withdrawal-tombstones.d.mts'
       - 'tests/withdrawal-runner.test.mjs'
