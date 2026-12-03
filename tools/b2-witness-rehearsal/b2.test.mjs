@@ -9,7 +9,7 @@ import {
 } from "../../lib/withdrawal-tombstones.mjs";
 import { openSyntheticB2Witness, SYNTHETIC_PREFIX, SYNTHETIC_SCOPE } from "./b2.mjs";
 import { createRemoteWithdrawalWitness, drainVerifiedWithdrawals } from "../../lib/remote-withdrawal-witness.mjs";
-import { processVerifiedWithdrawal } from "../../lib/withdrawal-runner.mjs";
+import { processVerifiedWithdrawal, WithdrawalRequestBlocked } from "../../lib/withdrawal-runner.mjs";
 
 const now = Date.parse("2026-12-02T00:00:00Z");
 const options = {
@@ -40,13 +40,70 @@ test("a fresh queue cycle resumes durable work after a Witness outage", async ()
   await assert.rejects(drainVerifiedWithdrawals(db, { async process(_db, id) {
     attempts.push(id);
     throw new Error("Witness unavailable");
-  } }), /Witness unavailable/);
-  assert.equal(await drainVerifiedWithdrawals(db, { async process(_db, id) {
+  }, async confirmCompleted() { assert.fail("unknown outage was treated as completion"); } }), /Witness unavailable/);
+  assert.deepEqual(await drainVerifiedWithdrawals(db, { async process(_db, id) {
     attempts.push(id);
     pending.shift();
     return true;
-  } }), 1);
+  }, async confirmCompleted() { assert.fail("unexpected completion check"); } }),
+  { completed: 1, deferred: 0, nextCursor: null });
   assert.deepEqual(attempts, [member, member]);
+});
+
+test("a deferred request advances the queue cursor and an ambiguous Auth delete is reconciled read-only", async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), "lt-worker-reconcile-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const ledgerPath = path.join(root, "ledger");
+  const headPath = path.join(root, "head");
+  const witnessPath = path.join(root, "witness");
+  const backupRoot = path.join(root, "backups");
+  await mkdir(backupRoot);
+  const key = randomBytes(32);
+  const scope = SYNTHETIC_SCOPE;
+  await initializeTombstoneLedger(ledgerPath, key, scope, headPath);
+  await initializeWithdrawalWitness(witnessPath, ledgerPath, key, scope, headPath);
+  const state = fixture();
+  const transport = await openSyntheticB2Witness({ ...options, fetchImpl: state.fetchImpl });
+  await transport.sync(await readFile(witnessPath, "utf8"), key, { initialize: true });
+  const adapter = createRemoteWithdrawalWitness({ ledgerPath, headPath, backupRoot, key, scope, transport });
+  const blocked = "00000000-0000-4000-8000-000000000001";
+  const member = "00000000-0000-4000-8000-000000000002";
+  let deleted = false;
+  let deleteCalls = 0;
+  const db = {
+    from() {
+      let pageLimit;
+      let cursor = "";
+      return {
+        select() { return this; },
+        not() { return this; },
+        order() { return this; },
+        limit(value) { pageLimit = value; return this; },
+        gt(_column, value) { cursor = value; return this; },
+        then(resolve) { resolve({ data: [blocked, member].filter((id) => id > cursor)
+          .slice(0, pageLimit).map((owner_id) => ({ owner_id })) }); },
+        eq() { return this; },
+        async maybeSingle() { return { data: deleted ? null : { requested_at: "known", reauthenticated_at: "known" } }; },
+      };
+    },
+    async rpc() { return { data: [] }; },
+    auth: { admin: {
+      async deleteUser() { deleteCalls++; deleted = true; throw new Error("response lost"); },
+      async getUserById() { return { error: { status: 404, code: "user_not_found" } }; },
+    } },
+  };
+  const processor = {
+    async process(client, id) {
+      if (id === blocked) throw new WithdrawalRequestBlocked("fixture needs review");
+      return adapter.process(client, id);
+    },
+    confirmCompleted: adapter.confirmCompleted,
+  };
+  const first = await drainVerifiedWithdrawals(db, processor, 1);
+  assert.deepEqual(first, { completed: 0, deferred: 1, nextCursor: blocked });
+  assert.deepEqual(await drainVerifiedWithdrawals(db, processor, 2, first.nextCursor),
+    { completed: 1, deferred: 0, nextCursor: null });
+  assert.equal(deleteCalls, 1);
 });
 
 test("operator adapter stops deletion on a lost receipt and gates recovery replay on exact remote history", async (t) => {

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { test } from "node:test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { processVerifiedWithdrawal, processWitnessedWithdrawal, withWithdrawalExecutionLock } from "../lib/withdrawal-runner.mjs";
@@ -18,6 +20,36 @@ const syntheticScope = "abcdefghijklmnopqrst";
 const memberA = "11111111-1111-4111-8111-111111111111";
 const memberB = "22222222-2222-4222-8222-222222222222";
 const memberC = "33333333-3333-4333-8333-333333333333";
+
+test("a killed worker leaves a blocking lock until its confirmed exit is reconciled", { timeout: 10000 }, async () => {
+  const files = await fixturePaths();
+  const source = new URL("../lib/withdrawal-runner.mjs", import.meta.url);
+  const child = spawn(process.execPath, ["--input-type=module", "-e", `
+    import { withWithdrawalExecutionLock } from ${JSON.stringify(source.href)};
+    await withWithdrawalExecutionLock(process.argv[1], () => {
+      process.stdout.write("locked");
+      return new Promise(() => setInterval(() => {}, 1000));
+    });`, files.ledger], { stdio: ["ignore", "pipe", "ignore"] });
+  const exited = once(child, "exit");
+  try {
+    assert.equal(await Promise.race([
+      once(child.stdout, "data").then(([bytes]) => bytes.toString()),
+      exited.then(() => "exited"),
+    ]), "locked");
+    assert.equal(child.kill("SIGKILL"), true);
+    await exited;
+    await assert.rejects(withWithdrawalExecutionLock(files.ledger, async () => {
+      assert.fail("stale lock was silently cleared");
+    }), { code: "EEXIST" });
+    // Only the fixture owner can prove the exact process has exited here.
+    await unlink(`${files.ledger}.withdrawal-execution.lock`);
+    assert.equal(await withWithdrawalExecutionLock(files.ledger, async () => "recovered"), "recovered");
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    await exited;
+    await rm(files.root, { recursive: true, force: true });
+  }
+});
 
 test("withdrawal execution lock rejects overlapping work and releases after failure", async () => {
   const files = await fixturePaths();
