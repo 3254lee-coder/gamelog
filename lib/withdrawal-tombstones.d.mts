@@ -8,6 +8,7 @@ export function verifyTombstoneLedger(text: string, key: Buffer, scope: string):
 export function readTombstoneLedger(filename: string, key: Buffer, scope: string, headFilename: string): Promise<VerifiedWithdrawalLedger>;
 export function appendWithdrawalTombstone(filename: string, memberId: string, key: Buffer, scope: string, headFilename: string, recordedAt?: string, witnessFilename?: string): Promise<boolean>;
 export function verifyWithdrawalWitness(text: string, key: Buffer, scope: string): { entries: Array<{ sequence: number; ledgerSignature: string; signature: string }> };
+export function serializeWithdrawalWitness(ledger: VerifiedWithdrawalLedger, key: Buffer, scope: string): string;
 export function readWithdrawalWitness(filename: string, key: Buffer, scope: string): Promise<{ entries: Array<{ sequence: number; ledgerSignature: string; signature: string }> }>;
 export function assertWitnessMatchesLedger(witnessFilename: string, ledger: VerifiedWithdrawalLedger, key: Buffer, scope: string): Promise<{ entries: Array<{ sequence: number; ledgerSignature: string; signature: string }> }>;
 export function assertWitnessIndependent(witnessPath: string, ledgerPath: string, headPath: string, backupRoot: string): Promise<true>;

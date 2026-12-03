@@ -6,6 +6,7 @@ on:
       - '.github/workflows/b2-witness.yml'
       - 'tools/b2-witness-rehearsal/**'
       - 'lib/withdrawal-tombstones.mjs'
+      - 'lib/remote-withdrawal-witness.mjs'
       - 'tests/withdrawal-tombstones.test.mjs'
 permissions:
   contents: read

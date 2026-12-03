@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -8,6 +8,8 @@ import {
   appendWithdrawalTombstone, initializeTombstoneLedger, initializeWithdrawalWitness,
 } from "../../lib/withdrawal-tombstones.mjs";
 import { openSyntheticB2Witness, SYNTHETIC_PREFIX, SYNTHETIC_SCOPE } from "./b2.mjs";
+import { createRemoteWithdrawalWitness } from "../../lib/remote-withdrawal-witness.mjs";
+import { processVerifiedWithdrawal } from "../../lib/withdrawal-runner.mjs";
 
 const now = Date.parse("2026-12-02T00:00:00Z");
 const options = {
@@ -18,6 +20,68 @@ const options = {
 const prefix = SYNTHETIC_PREFIX + options.runId + "/";
 const json = (value) => new Response(JSON.stringify(value));
 const allowed = ["writeFiles", "readFileRetentions", "listBuckets", "readFiles", "listFiles", "readBucketRetentions"];
+
+test("operator adapter stops deletion on a lost receipt and gates recovery replay on exact remote history", async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), "lt-remote-operator-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const ledgerPath = path.join(root, "ledger");
+  const headPath = path.join(root, "head");
+  const witnessPath = path.join(root, "witness");
+  const backupRoot = path.join(root, "backups");
+  await mkdir(backupRoot);
+  const key = randomBytes(32);
+  const scope = SYNTHETIC_SCOPE;
+  await initializeTombstoneLedger(ledgerPath, key, scope, headPath);
+  await initializeWithdrawalWitness(witnessPath, ledgerPath, key, scope, headPath);
+  const oldLedger = await readFile(ledgerPath);
+  const oldHead = await readFile(headPath);
+  const state = fixture();
+  const connect = () => openSyntheticB2Witness({ ...options, fetchImpl: state.fetchImpl });
+  const transport = await connect();
+  await transport.sync(await readFile(witnessPath, "utf8"), key, { initialize: true });
+  const adapter = createRemoteWithdrawalWitness({ ledgerPath, headPath, backupRoot, key, scope, transport });
+  const member = randomUUID();
+  const active = randomUUID();
+  const newDatabase = () => {
+    const calls = [];
+    let photos = [{ bucket: "tortoise-post-images", path: member + "/synthetic.png" }];
+    return {
+      calls,
+      async rpc(name) { calls.push(name); return { data: photos }; },
+      storage: { from: () => ({ async remove() { calls.push("storage"); photos = []; return {}; } }) },
+      auth: { admin: { async deleteUser(id) { calls.push(id); return {}; } } },
+    };
+  };
+  const db = newDatabase();
+  state.fail = "b2_list_file_versions";
+  await assert.rejects(adapter.process(db, member), /communication failed/);
+  assert.deepEqual(db.calls, []);
+  state.fail = "";
+  state.loseReply = true;
+  await assert.rejects(adapter.process(db, member), /communication failed/);
+  assert.deepEqual(db.calls, ["lt_prepare_withdrawal"]);
+  assert.equal(state.versions.length, 2);
+  state.loseReply = false;
+  await adapter.process(db, member);
+  assert.equal(state.versions.length, 2);
+  assert.ok(db.calls.includes("storage") && db.calls.includes(member));
+
+  const recovery = createRemoteWithdrawalWitness({ ledgerPath, headPath, backupRoot, key, scope, transport: await connect() });
+  const restored = newDatabase();
+  state.fail = "b2_list_file_versions";
+  await assert.rejects(recovery.recover(() => assert.fail("restore started without remote verification")), /communication failed/);
+  state.fail = "";
+  await recovery.recover(async (ledger) => {
+    for (const id of [member, active].filter((id) => ledger.contains(id))) {
+      await processVerifiedWithdrawal(restored, id);
+    }
+  });
+  assert.ok(restored.calls.includes(member) && !restored.calls.includes(active));
+
+  await writeFile(ledgerPath, oldLedger);
+  await writeFile(headPath, oldHead);
+  await assert.rejects(recovery.recover(() => assert.fail("restore started")), /rollback detected/);
+});
 
 function fixture() {
   const versions = [];

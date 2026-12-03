@@ -44,3 +44,48 @@ function Get-BackupMarkerWarning {
 
   return $null
 }
+
+function Test-BackupSnapshot {
+  param([string]$Directory, [string]$ProjectRef)
+  try {
+    $root = [IO.Path]::GetFullPath($Directory)
+    if ((Get-Item -LiteralPath $root -Force -ErrorAction Stop).Attributes -band [IO.FileAttributes]::ReparsePoint) { return $false }
+    if (Test-Path -LiteralPath (Join-Path $root 'INCOMPLETE')) { return $false }
+    $manifestFile = Get-Item -LiteralPath (Join-Path $root 'manifest.json') -Force -ErrorAction Stop
+    if ($manifestFile.PSIsContainer -or ($manifestFile.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
+    $manifest = Get-Content -LiteralPath $manifestFile.FullName -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    if ($manifest.format -cne 'like-turtle-backup-v1' -or $manifest.projectRef -cne $ProjectRef -or !$manifest.files) { return $false }
+    $seen = @{}
+    foreach ($entry in $manifest.files) {
+      $relative = $entry.path
+      if ($relative -isnot [string] -or $relative -match '[\\:]' -or $entry.sha256 -cnotmatch '^[0-9a-f]{64}$' -or
+          ($entry.bytes -isnot [int] -and $entry.bytes -isnot [long]) -or $entry.bytes -lt 0 -or $seen.ContainsKey($relative)) { return $false }
+      $file = $root
+      foreach ($segment in ($relative -split '/')) {
+        if ($segment -in '','.','..' -or $segment -match '[. ]$') { return $false }
+        $file = Join-Path $file $segment
+        $info = Get-Item -LiteralPath $file -Force -ErrorAction Stop
+        if ($info.Attributes -band [IO.FileAttributes]::ReparsePoint) { return $false }
+      }
+      if ($info.PSIsContainer -or $info.Length -ne $entry.bytes -or
+          (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant() -cne $entry.sha256) { return $false }
+      $seen[$relative] = $true
+    }
+    foreach ($required in 'public.dump','public.list','managed-hooks.dump','managed-hooks.list',
+        'managed-hooks-preupload.list','managed-hooks-deferred.list','auth-users.json','storage-manifest.json') {
+      if (!$seen.ContainsKey($required)) { return $false }
+    }
+    return $true
+  } catch {
+    return $false
+  }
+}
+
+function Get-NewBackupSnapshot {
+  param([string]$Root, [string]$ProjectRef, [string[]]$PreviousNames)
+  $candidates = @(Get-ChildItem -LiteralPath $Root -Directory -Filter "lt-backup-*$ProjectRef" -ErrorAction Stop |
+    Where-Object { $_.Name -notin $PreviousNames })
+  if ($candidates.Count -eq 1 -and (Test-BackupSnapshot $candidates[0].FullName $ProjectRef)) {
+    return $candidates[0]
+  }
+}

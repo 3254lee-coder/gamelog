@@ -23,6 +23,7 @@ on:
       - 'scripts/backup-task-marker.ps1'
       - 'scripts/Initialize-BackupCredentials.ps1'
       - 'tests/backup-task-marker.test.ps1'
+      - 'tests/backup-snapshot-freshness.test.ps1'
       - 'scripts/process-withdrawal.mjs'
       - 'scripts/initialize-withdrawal-ledger.mjs'
       - 'supabase/migrations/**'
@@ -51,6 +52,9 @@ jobs:
       - name: Verify weekly backup marker warnings
         shell: pwsh
         run: ./tests/backup-task-marker.test.ps1
+      - name: Reject stale and incomplete backup snapshots
+        shell: pwsh
+        run: ./tests/backup-snapshot-freshness.test.ps1
   withdrawal:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

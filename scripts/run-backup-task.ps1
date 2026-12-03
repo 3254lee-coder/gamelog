@@ -29,26 +29,6 @@ function Convert-SecureToText([Security.SecureString]$Value) {
   try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) }
   finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
 }
-function Test-Snapshot([string]$Directory) {
-  $manifestPath = Join-Path $Directory 'manifest.json'
-  if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { return $false }
-  try {
-    $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-    if ($manifest.format -ne 'like-turtle-backup-v1' -or -not $manifest.files) { return $false }
-    foreach ($entry in $manifest.files) {
-      $file = Join-Path $Directory $entry.path.Replace('/', [IO.Path]::DirectorySeparatorChar)
-      $resolved = [IO.Path]::GetFullPath($file)
-      $base = [IO.Path]::GetFullPath($Directory) + [IO.Path]::DirectorySeparatorChar
-      if (-not $resolved.StartsWith($base, [StringComparison]::OrdinalIgnoreCase)) { return $false }
-      if (-not (Test-Path -LiteralPath $resolved -PathType Leaf)) { return $false }
-      $info = Get-Item -LiteralPath $resolved
-      if ($info.Length -ne $entry.bytes) { return $false }
-      if ((Get-FileHash -LiteralPath $resolved -Algorithm SHA256).Hash.ToLowerInvariant() -ne $entry.sha256) { return $false }
-    }
-    return -not (Test-Path -LiteralPath (Join-Path $Directory 'INCOMPLETE'))
-  } catch { return $false }
-}
-
 $mutex = [Threading.Mutex]::new($false, 'Local\LikeTurtleWeeklyBackup')
 $hasLock = $false
 try {
@@ -85,11 +65,11 @@ try {
   $success = $false
   for ($attempt = 1; $attempt -le $Retries; $attempt++) {
     Write-Status "START attempt=$attempt scheduled-weekly snapshot exporter."
+    $previousNames = @(Get-ChildItem -LiteralPath $BackupRoot -Directory -Filter "lt-backup-*$ProjectRef" | Select-Object -ExpandProperty Name)
     & node $scriptPath --execute --project-ref $ProjectRef --confirm-project-ref $ProjectRef *> (Join-Path $logRoot "attempt-$attempt.log")
     $exitCode = $LASTEXITCODE
-    $candidate = Get-ChildItem -LiteralPath $BackupRoot -Directory -Filter "lt-backup-*$ProjectRef" -ErrorAction SilentlyContinue |
-      Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
-    if ($exitCode -eq 0 -and $candidate -and (Test-Snapshot $candidate.FullName)) {
+    $candidate = Get-NewBackupSnapshot $BackupRoot $ProjectRef $previousNames
+    if ($exitCode -eq 0 -and $candidate) {
       $success = $true
       $now = (Get-Date).ToUniversalTime().ToString('o')
       @{ lastSuccess=$now; projectRef=$ProjectRef; snapshotName=$candidate.Name } | ConvertTo-Json -Compress | Set-Content -LiteralPath $lastRunPath -Encoding utf8
@@ -101,7 +81,7 @@ try {
   }
   if (-not $success) { throw 'Weekly snapshot failed after configured retries; inspect local attempt logs.' }
 } catch {
-  Write-Status "ERROR category=$($_.Exception.GetType().Name); message=$($_.Exception.Message)"
+  Write-Status "ERROR category=$($_.Exception.GetType().Name)"
   exit 1
 } finally {
   Remove-Item Env:SUPABASE_URL,Env:SUPABASE_SERVICE_ROLE_KEY,Env:SUPABASE_DB_URL,Env:BACKUP_ROOT -ErrorAction SilentlyContinue
