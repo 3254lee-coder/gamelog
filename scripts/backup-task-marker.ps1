@@ -89,3 +89,36 @@ function Get-NewBackupSnapshot {
     return $candidates[0]
   }
 }
+
+function Send-VerifiedBackupHeartbeat {
+  param([int]$BackupExitCode, [IO.DirectoryInfo]$VerifiedSnapshot, [string]$CredentialPath)
+  if ($BackupExitCode -ne 0 -or !$VerifiedSnapshot -or !$CredentialPath) { return $false }
+  # Inherited web-cmdlet defaults must not attach headers, a body, or tracing.
+  $PSDefaultParameterValues = @{}
+  $ProgressPreference = 'SilentlyContinue'
+  $VerbosePreference = 'SilentlyContinue'
+  $DebugPreference = 'SilentlyContinue'
+  try {
+    $secret = Import-Clixml -LiteralPath $CredentialPath -ErrorAction Stop
+    if ($secret -isnot [Security.SecureString]) { throw 'Invalid check credential' }
+    $checkId = [Net.NetworkCredential]::new('', $secret).Password
+    if ($checkId -cnotmatch '\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z') { throw 'Invalid check ID' }
+    # Only the provider-issued check ID goes to the fixed HTTPS endpoint.
+    $request = @{
+      Uri = "https://hc-ping.com/$checkId"
+      Method = 'Get'
+      TimeoutSec = 10
+      MaximumRedirection = 0
+      UseBasicParsing = $true
+      ErrorAction = 'Stop'
+    }
+    $reply = Invoke-WebRequest @request
+    if ($reply.StatusCode -ne 200 -or ([string]$reply.Content).Trim() -cne 'OK') { throw 'Check not acknowledged' }
+    return $true
+  } catch {
+    throw 'External backup success signal was not acknowledged.'
+  } finally {
+    if ($secret -is [Security.SecureString]) { $secret.Dispose() }
+    $checkId = $null
+  }
+}

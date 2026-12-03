@@ -24,6 +24,7 @@ on:
       - 'scripts/Initialize-BackupCredentials.ps1'
       - 'tests/backup-task-marker.test.ps1'
       - 'tests/backup-snapshot-freshness.test.ps1'
+      - 'tests/backup-heartbeat.test.ps1'
       - 'scripts/process-withdrawal.mjs'
       - 'scripts/initialize-withdrawal-ledger.mjs'
       - 'supabase/migrations/**'
@@ -56,6 +57,9 @@ jobs:
       - name: Reject stale and incomplete backup snapshots
         shell: pwsh
         run: ./tests/backup-snapshot-freshness.test.ps1
+      - name: Verify success-only external heartbeat without network access
+        shell: pwsh
+        run: ./tests/backup-heartbeat.test.ps1
   withdrawal:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

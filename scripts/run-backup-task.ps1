@@ -5,7 +5,8 @@ param(
   [string]$CredentialPath = "$env:LOCALAPPDATA\LikeTurtle\backup-credentials.xml",
   [int]$MinimumFreeGb = 5,
   [int]$Retries = 3,
-  [ValidateRange(24, 8760)][int]$OverdueAfterHours = 192
+  [ValidateRange(24, 8760)][int]$OverdueAfterHours = 192,
+  [string]$HealthcheckCredentialPath
 )
 $ErrorActionPreference = 'Stop'
 $logRoot = "$env:LOCALAPPDATA\LikeTurtle\logs"
@@ -74,6 +75,13 @@ try {
       $now = (Get-Date).ToUniversalTime().ToString('o')
       @{ lastSuccess=$now; projectRef=$ProjectRef; snapshotName=$candidate.Name } | ConvertTo-Json -Compress | Set-Content -LiteralPath $lastRunPath -Encoding utf8
       Write-Status "SUCCESS snapshot=$($candidate.Name) integrity=verified."
+      try {
+        if (Send-VerifiedBackupHeartbeat $exitCode $candidate $HealthcheckCredentialPath) {
+          Write-Status 'External backup success signal acknowledged.'
+        }
+      } catch {
+        Write-Status 'WARNING external success signal was not acknowledged; verified backup preserved.'
+      }
       break
     }
     Write-Status "FAILURE attempt=$attempt exit=$exitCode snapshotIntegrity=not-verified."
