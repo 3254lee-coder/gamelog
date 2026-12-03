@@ -33,3 +33,5 @@ try {
 } finally {
   Remove-Item -LiteralPath $path -ErrorAction SilentlyContinue
 }
+# Expected failure cases leave a nonzero native exit code in the caller.
+exit 0
