@@ -37,6 +37,11 @@ function fixture() {
           allowed: { buckets: [{ id: options.bucketId, name: options.bucketName }], namePrefix: prefix, capabilities: state.allowed },
         } } });
       case "b2_list_buckets":
+        assert.equal(init.method, "POST");
+        assert.equal(init.headers.Authorization, "temporary-auth");
+        assert.equal(init.headers["Content-Type"], "application/json");
+        assert.equal(url.search, "");
+        assert.deepEqual(JSON.parse(init.body), { accountId: options.accountId, bucketId: options.bucketId });
         return json({ buckets: [{
           bucketId: options.bucketId, bucketName: options.bucketName, bucketType: "allPrivate", lifecycleRules: [],
           fileLockConfiguration: { isClientAuthorizedToRead: true, value: { isFileLockEnabled: state.locked,

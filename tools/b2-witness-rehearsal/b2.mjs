@@ -10,6 +10,8 @@ const maxRecordBytes = 4096;
 const maxRequests = 72;
 const dayMs = 24 * 60 * 60 * 1000;
 
+export class B2RehearsalError extends Error {}
+
 function b2Url(input, suffix = "") {
   const url = new URL(input);
   assert.ok(url.protocol === "https:" && url.hostname.endsWith(".backblazeb2.com") &&
@@ -50,43 +52,59 @@ export async function openSyntheticB2Witness({
   assert.match(bucketName ?? "", /^lt-witness-rehearsal-[a-z0-9-]{4,40}$/);
   assert.match(runId ?? "", /^[0-9a-f]{24}$/);
   for (const id of [accountId, bucketId, keyId]) assert.match(id ?? "", /^[a-zA-Z0-9]{8,128}$/);
-  assert.match(applicationKey ?? "", /^[a-zA-Z0-9]{8,128}$/, "missing restricted rehearsal application key");
+  if (!/^[!-~]{8,128}$/.test(applicationKey ?? "")) {
+    throw new B2RehearsalError("invalid restricted rehearsal application key format");
+  }
   const prefix = SYNTHETIC_PREFIX + runId + "/";
   let requests = 0;
   let writes = 0;
   let synchronizing = false;
 
-  async function request(url, { method = "GET", headers = {}, body, limit = 65536 } = {}) {
-    assert.ok(requests < maxRequests, "B2 rehearsal request budget exhausted");
+  async function request(operation, url, { method = "GET", headers = {}, body, limit = 65536 } = {}) {
+    if (requests >= maxRequests) throw new B2RehearsalError("B2 rehearsal request budget exhausted");
     requests++;
     let response;
     try {
       response = await fetchImpl(url, { method, headers, body, redirect: "error", signal: AbortSignal.timeout(8000) });
-    } catch {
-      throw new Error("B2 communication failed; processing stopped");
+    } catch (error) {
+      const type = error?.name === "TimeoutError" ? "timeout" : "transport";
+      throw new B2RehearsalError(`${operation}: B2 communication failed (${type})`);
     }
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
-      throw new Error("B2 returned HTTP " + response.status + "; processing stopped");
+      throw new B2RehearsalError(`${operation}: B2 returned HTTP ${response.status}`);
     }
     try {
       return await readBounded(response, limit);
     } catch {
-      throw new Error("B2 response could not be safely read; processing stopped");
+      throw new B2RehearsalError(`${operation}: B2 response could not be safely read`);
     }
+  }
+
+  async function requestJson(operation, url, options) {
+    const text = await request(operation, url, options);
+    try {
+      const result = JSON.parse(text);
+      if (result && typeof result === "object" && !Array.isArray(result)) return result;
+    } catch {
+      // The response may contain a token. Report only the operation and error category.
+    }
+    throw new B2RehearsalError(`${operation}: invalid JSON object response`);
   }
 
   const authUrl = b2Url("https://api.backblazeb2.com", "b2_authorize_account");
   const basic = Buffer.from(keyId + ":" + applicationKey).toString("base64");
-  const auth = JSON.parse(await request(authUrl, { headers: { Authorization: "Basic " + basic } }));
+  const auth = await requestJson("b2_authorize_account", authUrl, { headers: { Authorization: "Basic " + basic } });
   const api = auth.apiInfo?.storageApi;
-  assert.ok(auth.accountId === accountId && typeof auth.authorizationToken === "string" && auth.authorizationToken &&
-    api?.allowed?.buckets?.length === 1 && api.allowed.buckets[0].id === bucketId &&
-    api.allowed.buckets[0].name === bucketName && api.allowed.namePrefix === prefix,
-    "B2 key must be restricted to the dedicated bucket and run prefix");
-  assert.ok(Array.isArray(api.allowed.capabilities) &&
-    [...api.allowed.capabilities].sort().join(",") === capabilities.join(","),
-    "B2 rehearsal key has incorrect or excess capabilities");
+  if (!(auth.accountId === accountId && typeof auth.authorizationToken === "string" && /^[!-~]+$/.test(auth.authorizationToken) &&
+    Array.isArray(api?.allowed?.buckets) && api.allowed.buckets.length === 1 && api.allowed.buckets[0]?.id === bucketId &&
+    api.allowed.buckets[0].name === bucketName && api.allowed.namePrefix === prefix)) {
+    throw new B2RehearsalError("b2_authorize_account: B2 key must be restricted to the dedicated bucket and run prefix");
+  }
+  if (!Array.isArray(api.allowed.capabilities) ||
+      [...api.allowed.capabilities].sort().join(",") !== capabilities.join(",")) {
+    throw new B2RehearsalError("b2_authorize_account: B2 rehearsal key has incorrect or excess capabilities");
+  }
 
   const authHeaders = { Authorization: auth.authorizationToken };
   const uploadName = (seq) => prefix + String(seq).padStart(8, "0") + ".json";
@@ -94,44 +112,54 @@ export async function openSyntheticB2Witness({
   async function query(operation, values) {
     const url = b2Url(api.apiUrl, operation);
     for (const [name, value] of Object.entries(values)) url.searchParams.set(name, String(value));
-    return JSON.parse(await request(url, { headers: authHeaders }));
+    return requestJson(operation, url, { headers: authHeaders });
   }
 
   async function confirmBucket() {
-    const result = await query("b2_list_buckets", { accountId, bucketId });
+    const result = await requestJson("b2_list_buckets", b2Url(api.apiUrl, "b2_list_buckets"), {
+      method: "POST",
+      headers: { ...authHeaders, "Content-Type": "application/json" },
+      body: JSON.stringify({ accountId, bucketId }),
+    });
     const bucket = result.buckets?.[0];
     const lock = bucket?.fileLockConfiguration;
     const retention = lock?.value?.defaultRetention;
     const retentionDays = retention?.period?.duration;
-    assert.ok(result.buckets?.length === 1 && bucket.bucketId === bucketId && bucket.bucketName === bucketName &&
-      bucket.bucketType === "allPrivate" && lock.isClientAuthorizedToRead === true && lock.value.isFileLockEnabled === true &&
-      retention.mode === "compliance" && retention.period.unit === "days" && Number.isInteger(retentionDays) &&
-      retentionDays >= 1 && retentionDays <= 7,
-      "B2 private bucket must have default Compliance retention of one to seven days");
-    assert.ok(Array.isArray(bucket.lifecycleRules) && bucket.lifecycleRules.length === 0 &&
-      !(bucket.replicationConfiguration?.asReplicationSource?.replicationRules?.length),
-      "B2 rehearsal bucket must not use lifecycle transitions or replication");
+    if (!(Array.isArray(result.buckets) && result.buckets.length === 1 && bucket?.bucketId === bucketId &&
+          bucket.bucketName === bucketName && bucket.bucketType === "allPrivate" &&
+          lock?.isClientAuthorizedToRead === true && lock.value?.isFileLockEnabled === true &&
+          retention?.mode === "compliance" && retention.period?.unit === "days" && Number.isInteger(retentionDays) &&
+          retentionDays >= 1 && retentionDays <= 7)) {
+      throw new B2RehearsalError("b2_list_buckets: B2 private bucket must have default Compliance retention of one to seven days");
+    }
+    if (!Array.isArray(bucket.lifecycleRules) || bucket.lifecycleRules.length !== 0 ||
+        bucket.replicationConfiguration?.asReplicationSource?.replicationRules?.length) {
+      throw new B2RehearsalError("b2_list_buckets: B2 rehearsal bucket must not use lifecycle transitions or replication");
+    }
   }
 
   async function verifyRemote(expected, key) {
     const result = await query("b2_list_file_versions", { bucketId, prefix, maxFileCount: maxEntries + 1 });
-    assert.ok(Array.isArray(result.files) && !result.nextFileName && !result.nextFileId && result.files.length <= maxEntries,
-      "incomplete or excessive B2 version listing");
+    if (!Array.isArray(result.files) || result.nextFileName || result.nextFileId || result.files.length > maxEntries) {
+      throw new B2RehearsalError("b2_list_file_versions: incomplete or excessive B2 version listing");
+    }
     const seen = new Set();
     const contents = [];
     for (const [seq, version] of result.files.entries()) {
-      assert.ok(version.action === "upload" && !seen.has(version.fileName) && version.fileName === uploadName(seq) &&
-        typeof version.fileId === "string" && version.fileId && Number.isSafeInteger(version.contentLength) &&
-        version.contentLength > 0 && version.contentLength <= maxRecordBytes,
-        "unexpected, missing, shadowed, or duplicate B2 version");
+      if (!(version?.action === "upload" && !seen.has(version.fileName) && version.fileName === uploadName(seq) &&
+            typeof version.fileId === "string" && version.fileId && Number.isSafeInteger(version.contentLength) &&
+            version.contentLength > 0 && version.contentLength <= maxRecordBytes)) {
+        throw new B2RehearsalError("b2_list_file_versions: unexpected, missing, shadowed, or duplicate B2 version");
+      }
       seen.add(version.fileName);
       const retention = version.fileRetention;
-      assert.ok(retention?.isClientAuthorizedToRead === true && retention.value?.mode === "compliance" &&
-        Number.isSafeInteger(retention.value.retainUntilTimestamp) && retention.value.retainUntilTimestamp > now(),
-        "B2 version lacks active Compliance retention");
+      if (!(retention?.isClientAuthorizedToRead === true && retention.value?.mode === "compliance" &&
+            Number.isSafeInteger(retention.value.retainUntilTimestamp) && retention.value.retainUntilTimestamp > now())) {
+        throw new B2RehearsalError("b2_list_file_versions: B2 version lacks active Compliance retention");
+      }
       const url = b2Url(api.downloadUrl, "b2_download_file_by_id");
       url.searchParams.set("fileId", version.fileId);
-      const text = await request(url, { headers: authHeaders, limit: maxRecordBytes });
+      const text = await request("b2_download_file_by_id", url, { headers: authHeaders, limit: maxRecordBytes });
       assert.equal(Buffer.byteLength(text), version.contentLength, "B2 version length differs");
       contents.push(text);
     }
@@ -169,7 +197,7 @@ export async function openSyntheticB2Witness({
           assert.ok(upload.bucketId === bucketId && typeof upload.authorizationToken === "string" && upload.authorizationToken,
             "B2 upload target was not verified");
           writes++;
-          await request(b2Url(upload.uploadUrl), {
+          await request("b2_upload_file", b2Url(upload.uploadUrl), {
             method: "POST",
             headers: {
               Authorization: upload.authorizationToken,
