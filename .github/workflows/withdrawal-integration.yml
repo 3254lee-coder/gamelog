@@ -82,6 +82,14 @@ jobs:
       - run: node --test tests/auth-redirect.test.mjs tests/supabase/isolated-edge-worker.test.mjs
       - run: pnpm exec eslint . --max-warnings 0
       - run: npm install --prefix "$RUNNER_TEMP/lt-browser" --ignore-scripts --no-audit playwright-core@1.57.0
+      - name: Reject outbound HTTP calls in isolated withdrawal setup
+        shell: bash
+        run: |
+          if git grep -inE 'net[.]"?http_(get|post|delete)' -- 'tests/supabase/managed-isolated-withdrawal-*.sql'; then
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
       - run: bash tests/supabase/run.sh
         env:
           LT_BROWSER_MODULES: ${{ runner.temp }}/lt-browser/node_modules
