@@ -56,7 +56,7 @@ assert.equal((await fetch(signedPost.signedUrl)).status,200,"anonymous visitors 
 const publicPostUrl=guest.storage.from(gallery).getPublicUrl(A.id+"/post.png").data.publicUrl;
 assert.notEqual((await fetch(publicPostUrl)).status,200,"private bucket rejects the legacy public URL");
 assert.ok((await guest.storage.from(gallery).createSignedUrl(A.id+"/unlinked.png",60)).error,"unlinked uploads cannot receive an anonymous signed URL");
-ok(await A.client.from("tortoise_posts").update({image_paths:[A.id+"/post.png",B.id+"/unlinked.png"]}).eq("id",post.id));
+ok(await A.client.from("tortoise_posts").update({image_paths:[A.id+"/post.png",B.id+"/unlinked.png",A.id+"/unlinked.png"]}).eq("id",post.id));
 assert.ok((await guest.storage.from(gallery).createSignedUrl(B.id+"/unlinked.png",60)).error,"a post cannot expose another member's unlinked upload by forging its path");
 const legacy=await member("fixture-legacy-owner-missing");
 const legacyPhotoPath=legacy.id+"/legacy-owner-missing.png";
@@ -110,7 +110,7 @@ const blockedNoticeFilter=await A.client.from("tortoise_notifications")
   .eq("recipient_id",A.id).not("comment.author_id","in",`(${B.id})`);
 assert.ok(!blockedNoticeFilter.error,blockedNoticeFilter.error?.message);
 assert.ok(!blockedNoticeFilter.data.some(row=>row.comment?.author_id===B.id));
-const turtle=ok(await admin.from("tortoises").insert({user_id:A.id,name:"A turtle"}).select().single());
+const turtle=ok(await admin.from("tortoises").insert({user_id:A.id,name:"A turtle",photo_path:A.id+"/growth.png"}).select().single());
 ok(await admin.from("tortoise_growth_records").insert({user_id:A.id,tortoise_id:turtle.id,measured_on:"2026-11-27",weight_g:250,memo:"A diary"}));
 const report=(target)=>B.client.from("lt_reports").insert({kind:"post",target,reason:"fixture"});
 ok(await report(post.id));assert.equal((await report(post.id)).error?.code,"23505");
@@ -361,13 +361,11 @@ assertWithdrawalWriteBlocked(await A.client.from("lt_blocks").insert({
   member_id:B.id
 }));
 console.log("PASS: authenticated session remains valid during retry, but all guarded content and safety writes are rejected");
-const preparedPost=ok(await admin.from("tortoise_posts").select().eq("id",post.id).single());
-assert.equal(preparedPost.author_id,null);assert.equal(preparedPost.title,"탈퇴한 회원의 글");assert.equal(preparedPost.content,"작성자가 탈퇴하여 내용이 삭제되었습니다.");assert.deepEqual(preparedPost.image_paths,[]);
+assert.deepEqual(ok(await admin.from("tortoise_posts").select("id").eq("id",post.id)),[]);
 assert.ok((await guest.storage.from(gallery).createSignedUrl(A.id+"/post.png",60)).error,"privacy preparation denies new photo URLs before Storage cleanup");
 const preparedComments=ok(await admin.from("tortoise_comments").select().eq("post_id",post.id));
 assert.deepEqual(ok(await admin.from("tortoise_comments").select("id").eq("id",standaloneComment.id)),[]);
-const preparedStub=preparedComments.find(c=>c.id===parent.id);assert.equal(preparedStub.author_id,null);assert.equal(preparedStub.nickname,"탈퇴한 회원");assert.equal(preparedStub.content,"탈퇴한 회원의 댓글입니다.");
-assert.deepEqual(preparedComments.find(c=>c.id===reply.id),reply);
+assert.deepEqual(preparedComments,[]);
 for(const table of ["tortoises","tortoise_growth_records"])assert.deepEqual(ok(await admin.from(table).select("id").eq("user_id",A.id)),[]);
 assert.ok((await admin.storage.from(gallery).download(A.id+"/post.png")).data);
 assert.ok((await admin.storage.from(diary).download(A.id+"/growth.png")).data);
@@ -380,8 +378,8 @@ console.log("PASS: real Storage delete failure preserves object and account");
 assert.equal(ok(await admin.auth.admin.getUserById(A.id)).user.id,A.id);
 assert.equal(await processVerifiedWithdrawal(admin,A.id,1),false);
 await assert.rejects(processVerifiedWithdrawal(admin,A.id));
-assert.equal(ok(await admin.from("tortoise_posts").select("title").eq("id",post.id).single()).title,"탈퇴한 회원의 글");
-assert.equal(ok(await admin.from("tortoise_comments").select("content").eq("id",reply.id).single()).content,"B reply");
+assert.deepEqual(ok(await admin.from("tortoise_posts").select("id").eq("id",post.id)),[]);
+assert.deepEqual(ok(await admin.from("tortoise_comments").select("id").eq("id",reply.id)),[]);
 const endpoint="http://127.0.0.1:3218/api/account/withdrawal";
 async function requestWithdrawal(client,memberId=A.id) {
   const headers={"Content-Type":"application/json"};
@@ -420,17 +418,15 @@ assert.ok(formerMemberUpload.error,"an access token held before withdrawal must 
 console.log("PASS: withdrawn member access tokens cannot upload photos or read the administrator dashboard, withdrawal queue or reports");
 ok(await admin.from("lt_test_admins").delete().eq("user_id",adminUid));
 
-const remaining=ok(await B.client.from("tortoise_posts").select().eq("id",post.id).single());
 const bRemaining=ok(await B.client.from("tortoise_posts").select().eq("id",bPost.id).single());assert.equal(bRemaining.author_id,B.id);assert.equal(bRemaining.title,"B original");assert.equal(bRemaining.content,"B post remains");
-assert.equal(remaining.author_id,null);assert.equal(remaining.title,"탈퇴한 회원의 글");assert.equal(remaining.content,"작성자가 탈퇴하여 내용이 삭제되었습니다.");assert.deepEqual(remaining.image_paths,[]);
-const comments=ok(await B.client.from("tortoise_comments").select().eq("post_id",post.id));assert.deepEqual(comments.find(c=>c.id===reply.id),reply);
-const stub=comments.find(c=>c.id===parent.id);assert.equal(stub.author_id,null);assert.equal(stub.nickname,"탈퇴한 회원");assert.equal(stub.content,"탈퇴한 회원의 댓글입니다.");
+assert.deepEqual(ok(await B.client.from("tortoise_posts").select("id").eq("id",post.id)),[]);
+assert.deepEqual(ok(await B.client.from("tortoise_comments").select("id").eq("post_id",post.id)),[]);
 for(const table of ["tortoises","tortoise_growth_records"])assert.deepEqual(ok(await admin.from(table).select("id").eq("user_id",A.id)),[]);
 for(const bucket of [gallery,diary])assert.deepEqual(ok(await admin.storage.from(bucket).list(A.id)),[]);
 assert.ok((await admin.storage.from(gallery).download(B.id+"/keep.png")).data);
 assert.ok((await admin.storage.from(gallery).download(A.id+"/post.png")).error);
 assert.ok((await admin.storage.from(diary).download(A.id+"/growth.png")).error);
-console.log("PASS: real Auth admin deletion, B reply/photo preservation, tombstones, GAMELOG review cascade, personal cleanup and retry.");
+console.log("PASS: real Auth admin deletion, dependent reply deletion, independent photo preservation, GAMELOG review cascade, personal cleanup and retry.");
 
 // Use separate members so later browser and restore checks retain their fixtures.
 const firstWithdrawal = await member("fixture-successive-first");
@@ -458,13 +454,12 @@ const survivingComment = ok(await C.client.from("tortoise_comments").insert({
 
 ok(await admin.from("lt_withdrawals").insert({owner_id: firstWithdrawal.id}));
 ok(await admin.rpc("lt_prepare_withdrawal", {member: firstWithdrawal.id}));
-assert.equal(ok(await admin.from("tortoise_posts").select("author_id").eq("id", successivePost.id).single()).author_id, null);
-assert.deepEqual(ok(await admin.from("tortoise_comments").select().eq("id", lastReply.id).single()), lastReply);
-assert.equal(ok(await admin.from("tortoise_comments").select("author_id").eq("id", parentOnSurvivingPost.id).single()).author_id, null);
+assert.deepEqual(ok(await admin.from("tortoise_posts").select("id").eq("id",successivePost.id)),[]);
+assert.deepEqual(ok(await admin.from("tortoise_comments").select("id").in("id",[lastReply.id,parentOnSurvivingPost.id])),[]);
 
 ok(await admin.from("lt_withdrawals").insert({owner_id: lastWithdrawal.id}));
 ok(await admin.rpc("lt_prepare_withdrawal", {member: lastWithdrawal.id}));
 assert.deepEqual(ok(await admin.from("tortoise_posts").select("id").eq("id", successivePost.id)), []);
 assert.deepEqual(ok(await admin.from("tortoise_comments").select().eq("post_id", cPost.id)), [survivingComment]);
 assert.deepEqual(ok(await admin.from("tortoise_posts").select().eq("id", cPost.id).single()), cPost);
-console.log("PASS: sequential withdrawals prune obsolete anonymized posts and comments while preserving unrelated content.");
+console.log("PASS: sequential withdrawals delete posts and dependent replies while preserving unrelated content.");

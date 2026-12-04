@@ -346,30 +346,37 @@ await run(dockerClient ? "docker" : "psql", dockerClient
 // have been re-applied through the same Storage/Auth APIs as normal processing.
 if (withdrawnUsers.length) {
   const withdrawnIds = new Set(withdrawnUsers.map((user) => user.id));
-  const preservedReplies = [];
-  const retainedPosts = [];
+  // Old snapshots can contain the earlier anonymising function. Install the
+  // current policy on the isolated restore before replaying any deletion.
+  const runRestoreSql = (sql, label) => {
+    const args = ["--host", db.hostname, "--port", db.port || "5432", "--username",
+      decodeURIComponent(db.username), "--dbname", databaseName, "-XqAt", "-v", "ON_ERROR_STOP=1", "-c", sql];
+    return runCapture(dockerClient ? "docker" : "psql", dockerClient
+      ? ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", ...args]
+      : args, pgEnv, label);
+  };
+  const installed = await runRestoreSql("select position('unlinked member photo needs review' in pg_get_functiondef('public.lt_prepare_withdrawal(uuid)'::regprocedure)) > 0", "withdrawal policy version");
+  if (installed !== "t") {
+    const migration = await readFile(new URL("../supabase/migrations/019_complete_withdrawal.sql", import.meta.url), "utf8");
+    await runRestoreSql(migration, "restore current withdrawal policy");
+  }
+  for (const id of withdrawnIds) fail(uuidPattern.test(id), "invalid recovery member UUID");
+  const memberList = [...withdrawnIds].map(id => "'" + id + "'::uuid").join(",");
+  // Compare the entire independent ID set before and after, without API pagination.
+  const independentGraph = `with recursive removed(id) as (
+    select c.id from public.tortoise_comments c where c.author_id in (${memberList})
+      or exists(select from public.tortoise_posts p where p.id=c.post_id and p.author_id in (${memberList}))
+    union select c.id from public.tortoise_comments c join removed r on c.parent_id=r.id
+  ) select md5(coalesce(string_agg(item, ',' order by item),''))
+    from (select 'p'||id as item from public.tortoise_posts
+            where author_id is null or author_id not in (${memberList})
+          union all select 'c'||id from public.tortoise_comments
+            where id not in (select id from removed)) surviving`;
+  const expectedGraph = await runRestoreSql(independentGraph, "expected independent discussion");
   const preservedObjects = [...objectMap.values()].filter((object) => {
     const owner = object.path.split("/")[0];
     return !uuidPattern.test(owner) || !withdrawnIds.has(owner);
   });
-  for (const member of withdrawnUsers) {
-    const authoredComments = await admin.from("tortoise_comments").select("id,post_id,author_id").eq("author_id", member.id);
-    assert.ifError(authoredComments.error);
-    const authoredIds = (authoredComments.data ?? []).map((row) => row.id);
-    for (let offset = 0; offset < authoredIds.length; offset += 100) {
-      const children = await admin.from("tortoise_comments").select("id,post_id,parent_id,author_id")
-        .in("parent_id", authoredIds.slice(offset, offset + 100)).neq("author_id", member.id);
-      assert.ifError(children.error);
-      preservedReplies.push(...(children.data ?? []));
-    }
-    const authoredPosts = await admin.from("tortoise_posts").select("id,author_id").eq("author_id", member.id);
-    assert.ifError(authoredPosts.error);
-    for (const post of authoredPosts.data ?? []) {
-      const comments = await admin.from("tortoise_comments").select("id", { count: "exact", head: true }).eq("post_id", post.id).neq("author_id", member.id);
-      assert.ifError(comments.error);
-      if (comments.count) retainedPosts.push(post.id);
-    }
-  }
   const requests = await admin.from("lt_withdrawals").select("owner_id").in("owner_id", [...withdrawnIds]);
   assert.ifError(requests.error);
   const requested = new Set((requests.data ?? []).map((row) => row.owner_id));
@@ -383,19 +390,8 @@ if (withdrawnUsers.length) {
   const authAfterReplay = await admin.auth.admin.listUsers({ page: 1, perPage: 500 });
   assert.ifError(authAfterReplay.error);
   fail(withdrawnUsers.every((user) => !authAfterReplay.data.users.some((row) => row.id === user.id)), "withdrawn account was recreated from an older snapshot");
-  for (const reply of preservedReplies) {
-    const result = await admin.from("tortoise_comments").select("post_id,parent_id,author_id").eq("id", reply.id).maybeSingle();
-    assert.ifError(result.error);
-    fail(result.data?.post_id === reply.post_id && result.data?.parent_id === reply.parent_id && result.data?.author_id === reply.author_id,
-      "another member's reply was not preserved after withdrawal replay");
-  }
-  for (const postId of retainedPosts) {
-    const result = await admin.from("tortoise_posts").select("author_id,title,content,image_paths").eq("id", postId).maybeSingle();
-    assert.ifError(result.error);
-    fail(result.data?.author_id === null && result.data.title === "탈퇴한 회원의 글"
-      && result.data.content === "작성자가 탈퇴하여 내용이 삭제되었습니다." && result.data.image_paths.length === 0,
-    "withdrawn post was not reduced to its reply-preserving placeholder");
-  }
+  const restoredGraph = await runRestoreSql("select md5(coalesce(string_agg(item, ',' order by item),'')) from (select 'p'||id as item from public.tortoise_posts union all select 'c'||id from public.tortoise_comments) actual", "replayed discussion");
+  fail(restoredGraph === expectedGraph, "restored discussion differs from expected independent posts and replies");
   for (const object of objectMap.values()) {
     const owner = object.path.split("/")[0];
     if (!uuidPattern.test(owner) || !withdrawnIds.has(owner)) continue;

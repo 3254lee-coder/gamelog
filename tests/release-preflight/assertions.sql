@@ -1,7 +1,7 @@
 do $check$
 begin
   if (select array_agg(version order by version) from supabase_migrations.schema_migrations)
-     is distinct from array['001','002','003','004','005','006','007','008','009','010','011','012','013','014','015','016','017','018'] then
+     is distinct from array['001','002','003','004','005','006','007','008','009','010','011','012','013','014','015','016','017','018','019'] then
     raise exception 'unexpected tracked migration versions';
   end if;
 

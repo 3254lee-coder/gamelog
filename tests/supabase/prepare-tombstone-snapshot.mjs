@@ -85,7 +85,7 @@ if (mode === "prepare") {
   assert.equal(missing.error?.code, "user_not_found");
   assert.ok((await admin.storage.from("tortoise-post-images").download(fixture.photoA)).error);
   assert.ok((await member.auth.refreshSession()).error);
-  assert.ok(ok(await admin.from("tortoise_comments").select("id").eq("id", fixture.replyId).maybeSingle()));
+  assert.equal(ok(await admin.from("tortoise_comments").select("id").eq("id", fixture.replyId).maybeSingle()), null);
   assert.deepEqual(new Uint8Array(await ok(await admin.storage.from("tortoise-post-images").download(fixture.photoB)).arrayBuffer()),
     new Uint8Array([137, 80, 78, 71, 3, 4]));
   const current = await journal.exportRecovery();
