@@ -1,6 +1,10 @@
 -- Overlay the deltas recorded in the approved production catalog on the
 -- shared synthetic fixture. This models relevant constraints and grants.
 begin;
+
+-- The shared withdrawal fixture installs this failure probe. It is absent
+-- from the pre-migration catalog that this rehearsal models.
+drop trigger lt_test_fail_photo_delete on storage.objects;
 alter table public.tortoise_posts
   alter column author_id set not null,
   alter column category set not null,
