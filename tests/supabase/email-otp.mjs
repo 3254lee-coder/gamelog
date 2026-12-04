@@ -8,6 +8,7 @@ const mailpitUrl = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 assert.ok(["http://127.0.0.1:54321", "http://localhost:54321"].includes(apiUrl));
 assert.equal(mailpitUrl, "http://127.0.0.1:54324");
 const clientFor = () => createClient(apiUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+const server = createClient(apiUrl, process.env.SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function fetchJson(url) {
@@ -79,7 +80,12 @@ async function signUp(label) {
   const email = `${label}-${randomUUID()}@example.test`;
   const password = `${randomUUID()}Aa!`;
   const client = clientFor();
-  const result = await client.auth.signUp({ email, password, options: { emailRedirectTo: "http://localhost:3000/login?verified=1" } });
+  const { data: admission, error } = await server.rpc("lt_issue_adult_signup", { email_address: email });
+  assert.ifError(error);
+  const result = await client.auth.signUp({ email, password, options: {
+    emailRedirectTo: "http://localhost:3000/login?verified=1",
+    data: { signup_admission: admission, signup_age_band: "adult", terms_agreed: true, privacy_read: true },
+  } });
   assert.ifError(result.error);
   assert.ok(result.data.user);
   assert.equal(result.data.session, null, "confirmation-enabled signup must wait for email verification");
@@ -94,6 +100,10 @@ assert.ok((await signup.client.auth.verifyOtp({ email: signup.email, token: othe
 const signupVerification = await signup.client.auth.verifyOtp({ email: signup.email, token: signupCodes.code, type: "signup" });
 assert.ifError(signupVerification.error);
 assert.ok(signupVerification.data.session, "valid signup OTP must establish a session");
+const current = await signup.client.auth.getUser();
+assert.ifError(current.error);
+assert.equal(current.data.user.user_metadata.signup_admission, undefined, "admission must not remain in Auth");
+assert.equal(current.data.user.user_metadata.signup_age_band, undefined, "age band must not remain in Auth");
 assert.ok((await signup.client.auth.verifyOtp({ email: signup.email, token: signupCodes.code, type: "signup" })).error,
   "signup OTP must not be reusable");
 assert.ifError((await signup.client.auth.signOut()).error);

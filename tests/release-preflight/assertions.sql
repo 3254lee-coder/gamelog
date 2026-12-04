@@ -1,8 +1,17 @@
 do $check$
 begin
   if (select array_agg(version order by version) from supabase_migrations.schema_migrations)
-     is distinct from array['001','002','003','004','005','006','007','008','009','010','011','012','013','014','015','016'] then
+     is distinct from array['001','002','003','004','005','006','007','008','009','010','011','012','013','014','015','016','017'] then
     raise exception 'unexpected tracked migration versions';
+  end if;
+
+  if has_function_privilege('anon','public.lt_issue_adult_signup(text)','EXECUTE')
+     or has_function_privilege('authenticated','public.lt_issue_adult_signup(text)','EXECUTE')
+     or not has_function_privilege('service_role','public.lt_issue_adult_signup(text)','EXECUTE')
+     or has_schema_privilege('authenticated','lt_signup','USAGE')
+     or has_function_privilege('authenticated','lt_signup.before_user_created(jsonb)','EXECUTE')
+     or not has_function_privilege('supabase_auth_admin','lt_signup.before_user_created(jsonb)','EXECUTE') then
+    raise exception 'unexpected signup admission grants';
   end if;
 
   if has_any_column_privilege('authenticated','public.lt_withdrawals','INSERT')

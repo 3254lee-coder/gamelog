@@ -83,11 +83,11 @@ psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "create schema recovery_probe; 
 # Supabase CLI normally records applied migration versions in this catalog.
 # The harness applies SQL files directly, so mirror its metadata with synthetic versions.
 psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text primary key, statements text[], name text)"
-psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "insert into supabase_migrations.schema_migrations(version) values ('001'),('002'),('003'),('004'),('005'),('006'),('007'),('008'),('009'),('010'),('011'),('012'),('013'),('014'),('015'),('016')"
+psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "insert into supabase_migrations.schema_migrations(version) values ('001'),('002'),('003'),('004'),('005'),('006'),('007'),('008'),('009'),('010'),('011'),('012'),('013'),('014'),('015'),('016'),('017')"
 # Execute the operator-facing preflight only against this disposable loopback database.
 psql --dbname="$DB_URL" -X -qAt -v ON_ERROR_STOP=1 \
   -f "$root/supabase/migration_preflight.sql" > "$workdir/migration_preflight.json"
-node -e 'const fs=require("node:fs");const assert=require("node:assert/strict");const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));assert.equal(d.format,"like-turtle-migration-preflight-v1");assert.equal(d.storage_protect_delete_definition_re_read,false);assert.ok(d.tables.some(t=>t.schema==="public"&&t.name==="reviews"&&t.present));assert.ok(d.tables.some(t=>t.schema==="storage"&&t.name==="objects"&&t.present));assert.ok(d.migration_rpc_metadata.some(f=>f.name==="lt_deny_pending_auth_update"));assert.deepEqual(d.applied_migration_versions,["001","002","003","004","005","006","007","008","009","010","011","012","013","014","015","016"]);assert.ok(!JSON.stringify(d).includes("synthetic-game"));' \
+node -e 'const fs=require("node:fs");const assert=require("node:assert/strict");const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));assert.equal(d.format,"like-turtle-migration-preflight-v1");assert.equal(d.storage_protect_delete_definition_re_read,false);assert.ok(d.tables.some(t=>t.schema==="public"&&t.name==="reviews"&&t.present));assert.ok(d.tables.some(t=>t.schema==="storage"&&t.name==="objects"&&t.present));assert.ok(d.migration_rpc_metadata.some(f=>f.name==="lt_deny_pending_auth_update"));assert.deepEqual(d.applied_migration_versions,["001","002","003","004","005","006","007","008","009","010","011","012","013","014","015","016","017"]);assert.ok(!JSON.stringify(d).includes("synthetic-game"));' \
   "$workdir/migration_preflight.json"
 psql --dbname="$DB_URL" -X -c "notify pgrst, 'reload schema'"
 sleep 2
@@ -110,6 +110,7 @@ if ! node "$root/tests/supabase/live.mjs"; then
 fi
 node "$root/tests/supabase/account-browser.mjs"
 node "$root/tests/supabase/auth-otp-ui.mjs"
+node "$root/tests/supabase/policy-pages.mjs"
 node --test "$root/tests/withdrawal-runner.test.mjs"
 node --test "$root/tests/withdrawal-journal.test.mjs"
 node --test "$root/tests/withdrawal-tombstones.test.mjs"
@@ -131,6 +132,11 @@ API_URL="$API_URL" SUPABASE_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" 
   node "$root/scripts/ops-backup.mjs" --execute --allow-loopback-test --project-ref abcdefghijklmnopqrst
 backup_dir="$(find "$workdir/ops-backup" -mindepth 1 -maxdepth 1 -type d -name 'lt-backup-*' -print -quit)"
 [[ -n "$backup_dir" && -f "$backup_dir/manifest.json" && -f "$backup_dir/public.dump" && -f "$backup_dir/public.list" && -f "$backup_dir/managed-hooks.dump" && -f "$backup_dir/managed-hooks.list" && -f "$backup_dir/auth-users.json" && -f "$backup_dir/storage-manifest.json" ]]
+grep -q ' TABLE lt_signup admissions ' "$backup_dir/public.list"
+if grep -q ' TABLE DATA lt_signup admissions ' "$backup_dir/public.list"; then
+  echo 'Temporary signup admission rows must not be restored from a backup' >&2
+  exit 1
+fi
 API_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" node "$root/tests/supabase/prepare-tombstone-snapshot.mjs" record
 export WITHDRAWAL_EXPECTED_REVISION="$(cat "$WITHDRAWAL_REPLAY_FIXTURE.revision")"
 docker run --rm --volume "$backup_dir:/backup" postgres:17 pg_restore --list /backup/public.dump >/dev/null
@@ -236,6 +242,7 @@ otp_workdir="$(mktemp -d)"
   [[ "$auth_ready" == true ]]
   API_URL="$API_URL" ANON_KEY="$ANON_KEY" MAILPIT_URL="http://127.0.0.1:54324" \
     node "$root/tests/supabase/email-otp.mjs"
+  node "$root/tests/supabase/signup-admission.mjs"
   supabase stop --no-backup >/dev/null
 )
 

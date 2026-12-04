@@ -2,6 +2,8 @@
 "use client";
 
 import {ReportQueue} from "@/components/member-safety";
+import {SignupReview} from "@/components/signup-review";
+import {withdrawalNeedsReview} from "@/lib/withdrawal-wait.mjs";
 import {
   useCallback,
   useEffect,
@@ -747,7 +749,7 @@ export default function AdminPage() {
                   회원 탈퇴 요청
                 </h2>
                 <p className="mt-2 text-xs leading-6 text-[#829482]">
-                  요청은 승인 없이 매일 오전 3시대(한국시간)에 순차 처리합니다. 48시간 이상 미처리된 건은 예약 실행과 잠금 상태를 확인한 뒤 승인된 절차로 조치하세요.
+                  요청은 승인 없이 매일 오전 3시대(한국시간)에 순차 처리합니다. 접수 후 48시간을 초과해 미처리된 건은 예약 실행과 잠금 상태를 확인한 뒤 승인된 절차로 조치하세요.
                 </p>
                 {withdrawalQueueError ? (
                   <p role="alert" className="mt-4 text-sm text-red-600">{withdrawalQueueError}</p>
@@ -761,7 +763,7 @@ export default function AdminPage() {
                         <span className="text-xs text-[#829482]">{formatDate(request.requested_at)}</span>
                         <span className="font-semibold text-[#668b6c]">
                           {request.processing_state === "requested" ? "접수 · 예약 대기" : request.processing_state === "privacy_prepared" ? "재처리 대기" : "처리 시작됨"}
-                          {Date.now() - Date.parse(request.requested_at) >= 48 * 60 * 60 * 1000 && " · 운영자 확인 필요"}
+                          {withdrawalNeedsReview(request.requested_at) && " · 운영자 확인 필요"}
                         </span>
                       </div>
                     ))}
@@ -769,6 +771,7 @@ export default function AdminPage() {
                 )}
               </section>
 
+              <SignupReview />
               <section className={panel}>
                 <h2 className="font-bold">
                   운영 도구

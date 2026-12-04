@@ -143,7 +143,7 @@ try {
   };
   phase = "public database snapshot dump and WAL consistency check";
   const databaseLsnBeforeDump = await readDatabaseLsn();
-  const dumpArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--serializable-deferrable", "--schema=public", "--schema=supabase_migrations", "--no-owner", "--file", dockerTestClient ? "/backup/public.dump" : dumpPath];
+  const dumpArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--serializable-deferrable", "--schema=public", "--schema=supabase_migrations", "--schema=lt_signup", "--exclude-table-data=lt_signup.admissions", "--no-owner", "--file", dockerTestClient ? "/backup/public.dump" : dumpPath];
   if (dockerTestClient) {
     assert.ok(isLoopback, "containerized pg_dump is allowed only against loopback");
     await run("docker", ["run", "--rm", "--network", "host", "--volume", `${snapshotDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_dump", ...dumpArgs], dbEnv);

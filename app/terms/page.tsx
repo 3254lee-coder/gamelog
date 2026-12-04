@@ -7,8 +7,7 @@ import {
   Turtle,
 } from "lucide-react";
 
-const email = "3254lee@naver.com";
-const policyVersion = "2026-11-30";
+import { PUBLIC_CONTACT_EMAIL as email, SIGNUP_POLICY_VERSION as policyVersion } from "@/lib/signup-policy";
 
 const sections = [
   {
@@ -28,6 +27,8 @@ const sections = [
     title: "제3조 회원가입 및 계정 관리",
     items: [
       "이용자는 이용약관에 동의하고 개인정보 처리 안내를 확인한 후 회원가입을 신청할 수 있습니다.",
+      "가입 최저 연령을 두지 않습니다. 미성년자는 관계 법령에 따라 필요한 가입 계약 동의를 법정대리인에게 받은 뒤 가입할 수 있습니다.",
+      "만 14세 미만 이용자의 개인정보 처리에 법정대리인 동의가 필요한 경우에는 가입 계약 동의와 구별해 확인합니다.",
       "회원은 자신의 계정과 인증정보를 안전하게 관리해야 하며 다른 사람의 계정을 무단으로 이용해서는 안 됩니다.",
       "회원정보 변경 및 계정 관련 문의는 서비스 기능 또는 운영자 이메일을 통해 할 수 있습니다.",
       "개인정보의 처리에 관한 사항은 개인정보처리방침을 따릅니다.",

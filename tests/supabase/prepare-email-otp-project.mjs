@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { access, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const project = process.argv[2];
@@ -31,6 +31,13 @@ setToml("auth.email", "enable_confirmations", "true");
 setToml("auth.email", "max_frequency", '"1s"');
 setToml("auth.email", "otp_length", "8");
 setToml("auth.email", "otp_expiry", "2");
+setToml("auth.hook.before_user_created", "enabled", "true");
+setToml("auth.hook.before_user_created", "uri", '"pg-functions://postgres/lt_signup/before_user_created"');
+
+const migrationsDir = join(project, "supabase", "migrations");
+await mkdir(migrationsDir, { recursive: true });
+await copyFile(new URL("../../supabase/migrations/017_signup_admissions.sql", import.meta.url),
+  join(migrationsDir, "017_signup_admissions.sql"));
 
 const templateDir = join(project, "supabase", "templates");
 await mkdir(templateDir, { recursive: true });

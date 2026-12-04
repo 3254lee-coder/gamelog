@@ -5,6 +5,7 @@ import { SafetyProvider } from "@/components/member-safety";
 import Header from "@/components/header";
 import MobileNav from "@/components/mobile-nav";
 import SiteAnalytics from "@/components/site-analytics";
+import { PUBLIC_CONTACT_EMAIL } from "@/lib/signup-policy";
 import "./globals.css";
 
 const siteUrl = "https://like-turtle.vercel.app";
@@ -15,7 +16,7 @@ const siteDescription =
   "조금 느리면 어때. 육지거북과 수생거북 사육 가이드, 커뮤니티, 성장일기를 함께하는 따뜻한 반려 거북이 공간.";
 
 const withdrawalEmail =
-  "mailto:3254lee@naver.com?subject=" +
+  `mailto:${PUBLIC_CONTACT_EMAIL}?subject=` +
   encodeURIComponent("LIKE TURTLE 회원 탈퇴 문의") +
   "&body=" +
   encodeURIComponent(
