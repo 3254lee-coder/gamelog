@@ -24,7 +24,8 @@ export async function POST(request: Request) {
     const denied = admission.error.code === "42501";
     return Response.json({ status: denied ? "reauthentication-required" : "unavailable" }, { status: denied ? 403 : 503 });
   }
-  if (process.env.WITHDRAWAL_PROCESSING_ENABLED !== "true" || !key) {
+  if (process.env.WITHDRAWAL_PROCESSING_ENABLED !== "true" ||
+      process.env.WITHDRAWAL_PROCESSING_MODE === "storage-journal" || !key) {
     return Response.json({ status: "queued" }, { status: 202 });
   }
   const db = createClient(url, key, {

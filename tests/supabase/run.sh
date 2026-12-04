@@ -45,6 +45,8 @@ else
 fi
 export WITHDRAWAL_TOMBSTONE_WITNESS_PATH="$witness_workdir/withdrawal-tombstones.witness.jsonl"
 export WITHDRAWAL_TOMBSTONE_SCOPE="abcdefghijklmnopqrst"
+export WITHDRAWAL_JOURNAL_GENERATION="$(node -e 'process.stdout.write(require("node:crypto").randomUUID())')"
+export WITHDRAWAL_REPLAY_PASSWORD="$(node -e 'process.stdout.write(require("node:crypto").randomUUID() + "-Aa!")')"
 export LT_WITNESS_TEST_ROOT=/dev/shm
 export WITHDRAWAL_REPLAY_FIXTURE="$workdir/withdrawal-replay-fixture.json"
 
@@ -109,6 +111,7 @@ fi
 node "$root/tests/supabase/account-browser.mjs"
 node "$root/tests/supabase/auth-otp-ui.mjs"
 node --test "$root/tests/withdrawal-runner.test.mjs"
+node --test "$root/tests/withdrawal-journal.test.mjs"
 node --test "$root/tests/withdrawal-tombstones.test.mjs"
 node --test "$root/tests/ops-backup-retention.test.mjs"
 
@@ -121,14 +124,15 @@ supabase db dump --data-only --schema recovery_probe --file "$workdir/recovery-b
 API_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
   BACKUP_DIR="$workdir/recovery-backup" node "$root/tests/supabase/backup-restore.mjs" export
 mkdir -p "$workdir/ops-backup"
-API_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" WITHDRAWAL_TOMBSTONE_SCOPE="$WITHDRAWAL_TOMBSTONE_SCOPE" node "$root/tests/supabase/prepare-tombstone-snapshot.mjs" prepare
+API_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" node "$root/tests/supabase/prepare-tombstone-snapshot.mjs" prepare
 API_URL="$API_URL" SUPABASE_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
   SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
   BACKUP_ROOT="$workdir/ops-backup" LT_BACKUP_DOCKER_CLIENT=true \
   node "$root/scripts/ops-backup.mjs" --execute --allow-loopback-test --project-ref abcdefghijklmnopqrst
 backup_dir="$(find "$workdir/ops-backup" -mindepth 1 -maxdepth 1 -type d -name 'lt-backup-*' -print -quit)"
 [[ -n "$backup_dir" && -f "$backup_dir/manifest.json" && -f "$backup_dir/public.dump" && -f "$backup_dir/public.list" && -f "$backup_dir/managed-hooks.dump" && -f "$backup_dir/managed-hooks.list" && -f "$backup_dir/auth-users.json" && -f "$backup_dir/storage-manifest.json" ]]
-API_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" WITHDRAWAL_TOMBSTONE_SCOPE="$WITHDRAWAL_TOMBSTONE_SCOPE" node "$root/tests/supabase/prepare-tombstone-snapshot.mjs" record
+API_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" node "$root/tests/supabase/prepare-tombstone-snapshot.mjs" record
+export WITHDRAWAL_EXPECTED_REVISION="$(cat "$WITHDRAWAL_REPLAY_FIXTURE.revision")"
 docker run --rm --volume "$backup_dir:/backup" postgres:17 pg_restore --list /backup/public.dump >/dev/null
 docker run --rm --volume "$backup_dir:/backup" postgres:17 pg_restore --list /backup/managed-hooks.dump >/dev/null
 node -e 'const fs=require("node:fs"),crypto=require("node:crypto"),assert=require("node:assert/strict"),p=process.argv[1],m=JSON.parse(fs.readFileSync(p+"/manifest.json","utf8")),s=JSON.parse(fs.readFileSync(p+"/storage-manifest.json","utf8"));assert.equal(m.format,"like-turtle-backup-v1");assert.ok(Date.parse(m.startedAt)<=Date.parse(m.finishedAt));assert.ok(m.inventory.authUsers>=0);assert.ok(m.files.some(f=>f.path==="public.dump"&&f.bytes>0));assert.ok(m.files.some(f=>f.path==="public.list"&&f.bytes>0));assert.ok(m.files.some(f=>f.path==="managed-hooks.dump"));assert.ok(m.files.some(f=>f.path==="managed-hooks.list"));assert.ok(m.files.some(f=>f.path==="auth-users.json"));assert.ok(m.files.some(f=>f.path==="storage-manifest.json"));for(const o of s.objects){const b=fs.readFileSync(p+"/storage/"+o.bucket+"/"+o.path);assert.equal(b.length,o.bytes);assert.equal(crypto.createHash("sha256").update(b).digest("hex"),o.sha256)}' "$backup_dir"
@@ -175,16 +179,22 @@ full_restore_workdir="$(mktemp -d)"
   cp -a "$backup_dir" "$workdir/corrupt-snapshot"
   printf 'corrupt' >> "$workdir/corrupt-snapshot/auth-users.json"
   if SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
-    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$workdir/corrupt-snapshot" --withdrawal-ledger "$WITHDRAWAL_TOMBSTONE_PATH" --withdrawal-head "$WITHDRAWAL_TOMBSTONE_HEAD_PATH" --withdrawal-witness "$WITHDRAWAL_TOMBSTONE_WITNESS_PATH" --backup-root "$workdir/ops-backup" >"$workdir/corrupt-restore.log" 2>&1; then
+    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$workdir/corrupt-snapshot" --withdrawal-recovery-export "$WITHDRAWAL_REPLAY_FIXTURE.journal" --backup-root "$workdir/ops-backup" >"$workdir/corrupt-restore.log" 2>&1; then
     echo "corrupt backup was accepted" >&2
     exit 1
   fi
-  [[ -s "$workdir/corrupt-restore.log" ]]
+  rg -q 'snapshot integrity mismatch' "$workdir/corrupt-restore.log"
+  if SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" +    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir" --withdrawal-recovery-export "$WITHDRAWAL_REPLAY_FIXTURE.old" --backup-root "$workdir/ops-backup" >"$workdir/stale-recovery.log" 2>&1; then
+    echo "stale withdrawal recovery export was accepted" >&2
+    exit 1
+  fi
+  rg -q 'Current withdrawal recovery revision was not independently confirmed' "$workdir/stale-recovery.log"
   untouched_users="$(NODE_PATH="$root/node_modules" API_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" node -e 'const {createClient}=require("@supabase/supabase-js");(async()=>{const c=createClient(process.env.API_URL,process.env.SERVICE_ROLE_KEY);const r=await c.auth.admin.listUsers({page:1,perPage:1});if(r.error)process.exit(2);process.stdout.write(String(r.data.users.length))})()')"
   [[ "$untouched_users" == "0" ]]
   echo "PASS: damaged full snapshot was rejected before the isolated target changed"
+  echo "PASS: stale withdrawal export was rejected before the isolated target changed"
   SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
-    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir" --withdrawal-ledger "$WITHDRAWAL_TOMBSTONE_PATH" --withdrawal-head "$WITHDRAWAL_TOMBSTONE_HEAD_PATH" --withdrawal-witness "$WITHDRAWAL_TOMBSTONE_WITNESS_PATH" --backup-root "$workdir/ops-backup"
+    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir" --withdrawal-recovery-export "$WITHDRAWAL_REPLAY_FIXTURE.journal" --backup-root "$workdir/ops-backup"
   supabase stop --no-backup >/dev/null
 )
 

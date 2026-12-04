@@ -12,6 +12,9 @@ import { createClient } from "@supabase/supabase-js";
 async function main() {
   const [subjectOrCommand, project, confirm, ...extra] = process.argv.slice(2);
   const initializeWitness = subjectOrCommand === "--initialize-witness";
+  if (process.env.WITHDRAWAL_PROCESSING_MODE === "storage-journal") {
+    throw new Error("Use the scheduled Storage journal worker for this project.");
+  }
   const member = initializeWitness ? undefined : subjectOrCommand;
   const {
     SUPABASE_URL: url,

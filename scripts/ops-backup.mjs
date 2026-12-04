@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Read-only Supabase snapshot exporter. Production mode requires explicit project
-// confirmation and a BitLocker-protected Windows volume. CI may opt into loopback only.
+// confirmation and a verified encrypted Windows directory. CI may opt into loopback only.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { constants as fsConstants, copyFile, lstat, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
+import { withdrawalJournalBucket } from "../lib/withdrawal-journal.mjs";
 import { assertDatabaseLsnStable, canReuseStorageBytes, toBackupAuthUser } from "./ops-backup-data.mjs";
 
 const args = process.argv.slice(2);
@@ -48,17 +50,15 @@ if (!execute) {
 }
 const pgDumpCheck = dockerTestClient ? null : spawnSync("pg_dump", ["--version"], { stdio: "ignore" });
 if (!dockerTestClient) assert.equal(pgDumpCheck.status, 0, "pg_dump is required; install a compatible PostgreSQL client before exporting");
-if (!isLoopback) {
+function assertWindowsBackupEncryption(target, verifyFiles = false) {
   assert.equal(process.platform, "win32", "production export is currently restricted to Windows");
-  const volume = path.parse(path.resolve(root)).root;
-  const check = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "$v=Get-BitLockerVolume -MountPoint $env:LT_BACKUP_VOLUME -ErrorAction Stop; if ($v.ProtectionStatus -ne 'On' -or $v.VolumeStatus -ne 'FullyEncrypted') { exit 1 }"], {
-    env: { ...process.env, LT_BACKUP_VOLUME: volume }, stdio: "ignore",
-  });
-  const code = await new Promise((resolve, reject) => {
-    check.once("error", reject); check.once("exit", resolve);
-  });
-  assert.equal(code, 0, "BACKUP_ROOT must be on a fully encrypted BitLocker volume");
+  const script = fileURLToPath(new URL("./assert-backup-encryption.ps1", import.meta.url));
+  const args = ["-NoProfile", "-NonInteractive", "-File", script, "-TargetPath", target];
+  if (verifyFiles) args.push("-VerifyFiles");
+  assert.equal(spawnSync("powershell.exe", args, { stdio: "ignore" }).status, 0,
+    "backup encryption could not be verified");
 }
+if (!isLoopback) assertWindowsBackupEncryption(path.resolve(root));
 assert.ok(serviceKey, "SUPABASE_SERVICE_ROLE_KEY is required for an executed snapshot");
 const targetRoot = path.resolve(root);
 await mkdir(targetRoot, { recursive: true, mode: 0o700 });
@@ -102,7 +102,11 @@ try {
   const initialAuthFingerprint = authFingerprint(initialUsers);
   const bucketResult = await admin.storage.listBuckets();
   assert.ifError(bucketResult.error);
-  const buckets = bucketResult.data.map(({ id, name, public: isPublic, file_size_limit, allowed_mime_types }) => ({ id, name, public: isPublic, file_size_limit, allowed_mime_types }));
+  const recoveryBucket = bucketResult.data.find(({ id }) => id === withdrawalJournalBucket);
+  assert.ok(!recoveryBucket || recoveryBucket.public === false, "withdrawal recovery bucket must be private");
+  const applicationBuckets = (rows) => rows.filter(({ id }) => id !== withdrawalJournalBucket)
+    .map(({ id, name, public: isPublic, file_size_limit, allowed_mime_types }) => ({ id, name, public: isPublic, file_size_limit, allowed_mime_types }));
+  const buckets = applicationBuckets(bucketResult.data);
   const initialBucketFingerprint = digestJson(buckets);
   const listStorageInventory = async () => {
     const entries = [];
@@ -321,7 +325,7 @@ try {
     const afterStorageInventory = await listStorageInventory();
     const afterBuckets = await admin.storage.listBuckets();
     assert.ifError(afterBuckets.error);
-    const currentBuckets = afterBuckets.data.map(({ id, name, public: isPublic, file_size_limit, allowed_mime_types }) => ({ id, name, public: isPublic, file_size_limit, allowed_mime_types }));
+    const currentBuckets = applicationBuckets(afterBuckets.data);
     assert.equal(authFingerprint(afterAuth), initialAuthFingerprint, "Auth users changed during backup; snapshot was not finalized");
     assert.equal(digestJson(afterStorageInventory), initialStorageFingerprint, "Storage object list changed during backup; snapshot was not finalized");
     assert.equal(digestJson(currentBuckets), initialBucketFingerprint, "Storage bucket settings changed during backup; snapshot was not finalized");
@@ -360,7 +364,9 @@ try {
   phase = "snapshot manifest finalization";
   const finishedAt = new Date().toISOString();
   const manifest = { format: "like-turtle-backup-v1", projectRef: ref, startedAt, finishedAt, databaseLsn: { beforeDump: databaseLsnBeforeDump, afterDump: databaseLsnAfterDump }, storageTransfer, consistency: "The public database dump uses a serializable-deferrable transaction snapshot. PostgreSQL WAL position is read immediately before and after the dump; any movement leaves the snapshot incomplete. Auth users, Storage object inventories and bucket settings are hashed before and after export; changed inventories leave the snapshot incomplete. Cross-service atomicity is not available, and application path references are checked against Storage objects before completion.", inventory: { authUsers: initialUsers.length, authSha256: initialAuthFingerprint, storageObjects: initialStorageInventory.length, storageSha256: initialStorageFingerprint, storageBuckets: buckets.length, bucketSettingsSha256: initialBucketFingerprint }, limitations: ["Auth passwords, identities, MFA factors, signing keys, sessions, and Auth settings are not included; restore generates temporary passwords and requires password reset.", "Supabase-managed database objects and project settings outside public/supabase_migrations plus selected Auth/Storage policies and project-owned triggers require separate managed-service setup."], files };
+  if (recoveryBucket) manifest.withdrawalRecovery = "storage-journal";
   await writeFile(path.join(snapshotDir, "manifest.json"), JSON.stringify(manifest, null, 2), { mode: 0o600, flag: "wx" });
+  if (!isLoopback) assertWindowsBackupEncryption(snapshotDir, true);
   const { unlink } = await import("node:fs/promises");
   await unlink(partial);
   console.log(`PASS: backup snapshot completed; files=${files.length}; personal data was not printed`);

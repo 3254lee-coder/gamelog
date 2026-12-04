@@ -45,8 +45,7 @@ try {
     if ($rootInfo.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'BackupRoot cannot be a reparse point or symbolic link.' }
   }
   $drive = [IO.Path]::GetPathRoot($resolvedBackupRoot)
-  $volume = Get-BitLockerVolume -MountPoint $drive -ErrorAction Stop
-  if ($volume.ProtectionStatus -ne 'On' -or $volume.VolumeStatus -ne 'FullyEncrypted') { throw 'Backup volume is not fully BitLocker encrypted.' }
+  & (Join-Path $PSScriptRoot 'assert-backup-encryption.ps1') -TargetPath $resolvedBackupRoot
   $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($drive.TrimEnd('\'))'"
   if (-not $disk -or $disk.FreeSpace -lt ($MinimumFreeGb * 1GB)) { throw 'Backup volume has insufficient free space.' }
   New-Item -ItemType Directory -Path $resolvedBackupRoot -Force | Out-Null

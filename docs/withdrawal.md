@@ -18,6 +18,18 @@
    `BACKUP_ROOT`, `WITHDRAWAL_TOMBSTONE_PATH`, `WITHDRAWAL_TOMBSTONE_HEAD_PATH`, `WITHDRAWAL_TOMBSTONE_WITNESS_PATH`, `WITHDRAWAL_TOMBSTONE_KEY`를 지정한다. witness는 원장·checkpoint와 다른 실제 저장장치에 두며 같은 PC의 다른 폴더는 독립 witness가 아니다. 새 설치는 먼저 `node scripts/initialize-withdrawal-ledger.mjs`로 genesis 원장과 checkpoint를 만들고, 원장이 genesis만 가진 상태에서 `node scripts/process-withdrawal.mjs --initialize-witness <프로젝트-ref>`로 독립 witness를 초기화한다. 회원 처리는 `node scripts/process-withdrawal.mjs <신청자-UUID> <프로젝트-ref> --process-verified-request`를 사용한다.
 6. 계정 삭제 상태, Storage API 결과, 남은 요청 여부만 기록하고 토큰·비밀키·개인 데이터는 로그에서 제외한다.
 
+## 비공개 Storage 복구 기록을 사용하는 예약 처리
+
+`storage-journal` 모드는 기존 탈퇴 요청, 사진 소유권 검사, Storage API 삭제, Auth 삭제를 재사용한다. 이전 파일 원장·Witness 모드는 해당 방식을 사용한 복구점의 검증을 위해 유지한다. 두 처리기를 같은 프로젝트에서 함께 사용하면 각각의 복구 기록이 누락될 수 있다. 신규 전환 전에 기존 운영 삭제 이력 및 사용 가능한 백업을 대조한다. 과거 삭제 기록을 새 원장에 반영할 수 없는 경우 해당 복구점의 공개 복구를 보류한다.
+
+- 승인된 대상의 Supabase Storage API로 `lt-withdrawal-recovery` 비공개 버킷을 만든다. 허용 형식은 `application/json`, 객체 크기 상한은 1 MiB다. 비회원·일반 회원으로 읽기·등록·수정·삭제가 거부되는지 확인한다. 실제 운영 정책에 적용된 Storage 정책 전부를 대조한 뒤 진행한다.
+- 해당 프로젝트에서 새로운 UUID 세대값을 정하고 서버 전용 환경에 `WITHDRAWAL_JOURNAL_GENERATION`, `WITHDRAWAL_TOMBSTONE_SCOPE`, `WITHDRAWAL_TOMBSTONE_KEY`를 설정한다. 초기화는 `node scripts/withdrawal-recovery-journal.mjs initialize <project-ref>`로 명시적으로 한 번 수행한다. 기존 객체를 덮어쓰거나 누락된 기록을 자동 재생성하지 않는다.
+- Vercel은 매일 03:00 KST가 속한 시간대에 예약 처리기를 호출하도록 구성한다. 호출 시각은 Hobby 스케줄의 실행 편차가 적용된다. HTTPS 요청의 `CRON_SECRET`과 프로젝트 ref를 검증한다. 처리기는 `WITHDRAWAL_PROCESSING_ENABLED=true` 및 `WITHDRAWAL_PROCESSING_MODE=storage-journal`가 함께 설정되어야 실행된다. 서버 역할 키나 무기한 전달 토큰을 DB HTTP 큐에 저장하지 않는다.
+- 작업 한 번에 최대 3개 요청을 검사한다. 순서는 암호화된 커서로 이어받는다. 삭제 전 회원 UUID의 HMAC 표식을 기록하고 다시 읽어 검증한다. 처리 실패는 요청과 잠금을 보존해 다음 주기에 이어간다. Auth에서 계정 부재를 확인한 경우에만 완료로 집계한다. 비정상 종료 후 `worker.lock`이 남으면 이전 호출과 원격 쓰기가 종료됐음을 확인하고 기록을 점검한 뒤에만 잠금을 해제한다. 단순 시간 만료로 승계하지 않는다.
+- 복구점에는 이 버킷이 포함되지 않는다. 원본의 신청 및 처리에 대한 쓰기를 승인된 변경 창에서 멈추고, 대기열과 새 접수분을 확인한 뒤 `node scripts/withdrawal-recovery-journal.mjs export <project-ref> <protected-file>`로 서명된 기록을 확보한다. 보호된 내보내기 파일 및 키는 복구점과 분리한다. 현재 기준 리비전은 원본 상태를 확인한 책임자가 별도의 승인 기록에 남긴다. 백업 또는 복구 후보에서 스스로 계산한 리비전을 기준으로 승인하지 않는다.
+- 로컬 복구는 `--withdrawal-recovery-export`와 보호된 기준값 `WITHDRAWAL_EXPECTED_REVISION`을 받아 검증한다. 오래된 복구점에서도 현재 프로젝트가 이 모드를 사용하면 `WITHDRAWAL_PROCESSING_MODE=storage-journal`를 설정한다. 복구 대상에서는 재삭제, 다른 회원 답글·사진 보존, Auth·Storage·DB 접근을 검증한 뒤 공개 여부를 별도로 판단한다.
+- 같은 공급자 안의 원본과 복구 기록을 모두 잃거나, 원본과 기준 리비전이 함께 과거로 돌아갔다는 의심이 있으면 서명만으로 최신성을 증명할 수 없다. 승인 기록과 비교할 수 없는 복구는 격리 상태로 둔다. 기록 키·보유 기간, 용량 상한 대응과 이전 세대 정리 방법은 운영 승인 전에 정한다.
+
 ### 독립 탈퇴 기록
 
 개발 브랜치의 운영자 처리기는 개인정보 원문 대신 회원 UUID의 HMAC 지문, Supabase 프로젝트 범위, 순번, 시각 및 앞 레코드 서명을 JSONL 원장에 기록한다. 별도 `WITHDRAWAL_TOMBSTONE_HEAD_PATH`에는 마지막 순번과 서명을 가진 MAC 서명 checkpoint를 원자 교체와 fsync로 저장한다. 추가 `WITHDRAWAL_TOMBSTONE_WITNESS_PATH`에는 각 원장 서명과 단조 증가 순번을 별도 MAC chain으로 기록한다. 프로세스는 witness가 원장 및 checkpoint와 다른 장치에 있고 backup root 밖에 있는지 검사하며, 함께 과거로 복원된 원장·checkpoint를 witness가 앞서 있으면 fail-closed한다. 원장 기록 후 witness 쓰기 전에 중단된 경우 다음 재시도에서 원장을 대조해 witness를 따라잡고 중복 삭제 표식은 추가하지 않는다. HMAC 키는 별도 비밀 저장소에서 프로세스 환경변수 `WITHDRAWAL_TOMBSTONE_KEY`로만 제공하고, `WITHDRAWAL_TOMBSTONE_SCOPE`에는 해당 프로젝트 ref를 둔다. 초기화 전 기존 탈퇴 표식이 있는 원장에 새 witness를 연결하는 것은 허용되지 않는다. 원장·checkpoint는 backup snapshot 및 30일 파기 대상 밖의 접근 제한된 암호화 저장소에 둔다. 원장과 witness의 동기화가 끝나지 않으면 Storage/Auth 정리를 진행하지 않는다.
@@ -50,7 +62,7 @@ Supabase Free는 자동 일일 백업을 제공하지 않는다. 아래는 현�
 1. Windows Credential Manager 등으로 접속 문자열을 제공하고 PowerShell 프로세스 환경변수에만 둔다. 값·service role key·Auth/Storage 토큰을 스크립트 인수, CI artifact, 로그, Git에 넣지 않는다.
 2. Supabase CLI로 public 구조와 데이터를 덤프한다. Auth/Storage 관리 스키마는 빠지므로 Auth 계정의 재생성 가능한 최소 속성을 별도 암호화한다. 합성 CI에서 Admin API createUser의 id 지정으로 원래 UUID를 재생성하는 경로를 검증한다. password hash/세션은 이번 테스트에 포함하지 않았다. UUID 지정이 거절되는 다른 환경에서는 FK와 사진 경로용 crosswalk가 필요하다.
 3. 두 Storage bucket의 객체를 Storage API/S3 호환 도구로 받는다. bucket/path/size/SHA-256, 공개 설정과 MIME/크기 제한을 함께 보관한다.
-4. DB dump, Auth manifest, Storage manifest와 파일을 같은 날짜·시각으로 묶어 BitLocker 암호화 볼륨에 저장한다. 하루 실행과 30일 이후 파기를 목표로 하며 실행자, 결과, 파일 해시, 삭제 기록을 남긴다.
+4. DB dump, Auth manifest, Storage manifest와 파일을 같은 날짜·시각으로 묶어 기존 보호된 BitLocker 볼륨 또는 EFS 암호화 디렉터리에 저장한다. EFS는 하위 파일의 암호화 속성도 확인하며 기기 밖의 보관본을 다른 승인 기기에서 열 수 있도록 인증서와 복구 키의 독립 복구를 먼저 실증한다. 주 1회와 최대 30일은 검토 기준이다. 실행자, 결과, 파일 해시, 파기 기록을 남긴다.
 5. Task Scheduler는 로컬 예약을 무료로 할 수 있다. 다만 기기 손실 대비 무료 오프사이트 저장공간의 개인정보·용량·보안 적합성은 확인되지 않아, 승인 전 외부 클라우드로 회원 자료를 보내지 않는다.
 6. 복구는 운영 프로젝트가 아닌 격리 프로젝트에서 한다. 지원 Auth Admin API가 원래 UUID를 수락하는지 격리 환경에서 확인한다. 수락되면 FK와 Storage 경로는 원본 UUID로 유지하고, 거절되면 승인된 crosswalk로 재매핑한다. post/comment/parent, turtle/growth, reviews, 사진 바이트, 공개/비공개 접근과 비밀번호 재설정을 확인한다.
 

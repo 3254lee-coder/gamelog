@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import { access, lstat, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
+import { createWithdrawalJournal, withdrawalJournalBucket } from "../lib/withdrawal-journal.mjs";
 import { processVerifiedWithdrawal } from "../lib/withdrawal-runner.mjs";
 import { assertLedgerOutsideRoot, assertLedgerOutsideSnapshot, assertWitnessIndependent, assertWitnessMatchesLedger, parseLedgerKey, readTombstoneLedger } from "../lib/withdrawal-tombstones.mjs";
 
@@ -18,6 +19,7 @@ const snapshotArg = value("--snapshot");
 const ledgerArg = value("--withdrawal-ledger");
 const headArg = value("--withdrawal-head");
 const witnessArg = value("--withdrawal-witness");
+const recoveryArg = value("--withdrawal-recovery-export");
 const backupRootArg = value("--backup-root");
 const apiUrl = process.env.SUPABASE_URL;
 const databaseUrl = process.env.SUPABASE_DB_URL;
@@ -29,22 +31,14 @@ const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const dockerClient = process.env.LT_RESTORE_DOCKER_CLIENT === "true";
 
 fail(flag("--execute") && flag("--allow-loopback-test"), "restore requires --execute --allow-loopback-test");
-fail(snapshotArg && ledgerArg && headArg && witnessArg && backupRootArg && apiUrl && databaseUrl && serviceKey && anonKey && ledgerKeyText, "snapshot, independent withdrawal ledger, checkpoint, witness, backup root and local Supabase credentials are required");
+fail(snapshotArg && backupRootArg && apiUrl && databaseUrl && serviceKey && anonKey && ledgerKeyText, "snapshot, backup root, withdrawal key and local Supabase credentials are required");
+fail(recoveryArg ? !ledgerArg && !headArg && !witnessArg : ledgerArg && headArg && witnessArg, "provide a withdrawal recovery export or the legacy ledger, checkpoint and witness");
 const api = new URL(apiUrl);
 const db = new URL(databaseUrl);
 fail(loopback.has(api.hostname) && loopback.has(db.hostname), "restore is restricted to a loopback Supabase project");
 const snapshotDir = await realpath(snapshotArg);
 const directoryInfo = await lstat(snapshotArg);
 fail(directoryInfo.isDirectory() && !directoryInfo.isSymbolicLink(), "snapshot must be a real directory, not a symlink");
-const ledgerPath = await assertLedgerOutsideSnapshot(ledgerArg, snapshotDir);
-fail(headArg, "independent withdrawal head anchor is required");
-const headPath = await assertLedgerOutsideSnapshot(headArg, snapshotDir);
-const witnessPath = await assertLedgerOutsideSnapshot(witnessArg, snapshotDir);
-fail(headPath !== ledgerPath && witnessPath !== ledgerPath && witnessPath !== headPath, "withdrawal ledger, head anchor, and witness must be separate files");
-await assertLedgerOutsideRoot(ledgerPath, backupRootArg);
-await assertLedgerOutsideRoot(headPath, backupRootArg);
-await assertLedgerOutsideRoot(witnessPath, backupRootArg);
-await assertWitnessIndependent(witnessPath, ledgerPath, headPath, backupRootArg);
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const safeRelative = (relative) => {
   fail(typeof relative === "string" && relative.length > 0 && !relative.startsWith("/") && !relative.includes("\\"), "unsafe manifest path");
@@ -69,8 +63,34 @@ const assertNoSymlinkComponents = async (filePath) => {
 };
 const manifest = JSON.parse(await readFile(path.join(snapshotDir, "manifest.json"), "utf8"));
 fail(manifest.format === "like-turtle-backup-v1" && Array.isArray(manifest.files), "unsupported or malformed snapshot manifest");
-const ledger = await readTombstoneLedger(ledgerPath, parseLedgerKey(ledgerKeyText), manifest.projectRef, headPath);
-await assertWitnessMatchesLedger(witnessPath, ledger, parseLedgerKey(ledgerKeyText), manifest.projectRef);
+if (manifest.withdrawalRecovery !== undefined || process.env.WITHDRAWAL_PROCESSING_MODE === "storage-journal") {
+  fail((manifest.withdrawalRecovery === undefined || manifest.withdrawalRecovery === "storage-journal") && recoveryArg,
+    "a confirmed current withdrawal recovery export is required for this snapshot");
+}
+const ledgerKey = parseLedgerKey(ledgerKeyText);
+let ledger;
+let withdrawalEntryCount;
+if (recoveryArg) {
+  const recoveryPath = await assertLedgerOutsideSnapshot(recoveryArg, snapshotDir);
+  await assertLedgerOutsideRoot(recoveryPath, backupRootArg);
+  const info = await lstat(recoveryPath);
+  fail(info.isFile() && info.size <= 1024 * 1024, "withdrawal recovery export is invalid");
+  const journal = createWithdrawalJournal(null, manifest.projectRef, process.env.WITHDRAWAL_JOURNAL_GENERATION, ledgerKey);
+  ledger = journal.verifyRecovery(await readFile(recoveryPath, "utf8"), process.env.WITHDRAWAL_EXPECTED_REVISION);
+  withdrawalEntryCount = ledger.count;
+} else {
+  const ledgerPath = await assertLedgerOutsideSnapshot(ledgerArg, snapshotDir);
+  const headPath = await assertLedgerOutsideSnapshot(headArg, snapshotDir);
+  const witnessPath = await assertLedgerOutsideSnapshot(witnessArg, snapshotDir);
+  fail(headPath !== ledgerPath && witnessPath !== ledgerPath && witnessPath !== headPath, "withdrawal ledger, head anchor, and witness must be separate files");
+  await assertLedgerOutsideRoot(ledgerPath, backupRootArg);
+  await assertLedgerOutsideRoot(headPath, backupRootArg);
+  await assertLedgerOutsideRoot(witnessPath, backupRootArg);
+  await assertWitnessIndependent(witnessPath, ledgerPath, headPath, backupRootArg);
+  ledger = await readTombstoneLedger(ledgerPath, ledgerKey, manifest.projectRef, headPath);
+  await assertWitnessMatchesLedger(witnessPath, ledger, ledgerKey, manifest.projectRef);
+  withdrawalEntryCount = ledger.entries.length;
+}
 fail(manifest.files.length > 0 && new Set(manifest.files.map((file) => file.path)).size === manifest.files.length, "empty or duplicate snapshot file list");
 const verifiedFiles = new Map();
 for (const entry of manifest.files) {
@@ -114,6 +134,7 @@ const activeSnapshotUsers = users.filter((user) => !ledger.contains(user.id));
 const bucketMap = new Map();
 for (const bucket of storage.buckets) {
   fail(typeof bucket.name === "string" && /^[a-z0-9][a-z0-9._-]{0,62}$/.test(bucket.name) && !bucketMap.has(bucket.name), "invalid or duplicate Storage bucket");
+  fail(bucket.name !== withdrawalJournalBucket, "application backup contains the excluded withdrawal journal bucket");
   bucketMap.set(bucket.name, bucket);
 }
 const objectMap = new Map();
@@ -443,5 +464,5 @@ if (activeSnapshotUsers.length) {
     fail(Boolean(reset.data.properties?.hashed_token), "password reset link was not generated by local Auth API");
   }
 }
-console.log(`PASS: captured snapshot components restored; users=${restoredAuth.length}; withdrawalLedgerEntries=${ledger.entries.length}; replayedWithdrawals=${withdrawnUsers.length}; objects=${objectMap.size}; tables=${expectedTables.length}; public database RLS/grants/RPC, selected Auth/Storage triggers, Storage policies, data links and bytes verified; durationMs=${Date.now() - startedMs}`);
+console.log(`PASS: captured snapshot components restored; users=${restoredAuth.length}; withdrawalLedgerEntries=${withdrawalEntryCount}; replayedWithdrawals=${withdrawnUsers.length}; objects=${objectMap.size}; tables=${expectedTables.length}; public database RLS/grants/RPC, selected Auth/Storage triggers, Storage policies, data links and bytes verified; durationMs=${Date.now() - startedMs}`);
 console.log("NOTE: Auth password hashes, external-provider identities, MFA factors, signing keys, sessions and project settings are not captured; password reset and managed-service reconfiguration are required after recovery.");
