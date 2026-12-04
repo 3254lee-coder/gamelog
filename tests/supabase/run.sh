@@ -183,12 +183,12 @@ full_restore_workdir="$(mktemp -d)"
     echo "corrupt backup was accepted" >&2
     exit 1
   fi
-  rg -q 'snapshot integrity mismatch' "$workdir/corrupt-restore.log"
+  grep -q 'snapshot integrity mismatch' "$workdir/corrupt-restore.log"
   if SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" +    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir" --withdrawal-recovery-export "$WITHDRAWAL_REPLAY_FIXTURE.old" --backup-root "$workdir/ops-backup" >"$workdir/stale-recovery.log" 2>&1; then
     echo "stale withdrawal recovery export was accepted" >&2
     exit 1
   fi
-  rg -q 'Current withdrawal recovery revision was not independently confirmed' "$workdir/stale-recovery.log"
+  grep -q 'Current withdrawal recovery revision was not independently confirmed' "$workdir/stale-recovery.log"
   untouched_users="$(NODE_PATH="$root/node_modules" API_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" node -e 'const {createClient}=require("@supabase/supabase-js");(async()=>{const c=createClient(process.env.API_URL,process.env.SERVICE_ROLE_KEY);const r=await c.auth.admin.listUsers({page:1,perPage:1});if(r.error)process.exit(2);process.stdout.write(String(r.data.users.length))})()')"
   [[ "$untouched_users" == "0" ]]
   echo "PASS: damaged full snapshot was rejected before the isolated target changed"
