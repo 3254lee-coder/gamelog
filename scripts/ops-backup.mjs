@@ -41,7 +41,11 @@ if (isLoopback) {
   assert.ok(!dockerTestClient || testLoopback, "container client is test-only");
 } else {
   assert.equal(api.origin, `https://${ref}.supabase.co`, "project ref does not match API host");
-  assert.equal(db.hostname, `db.${ref}.supabase.co`, "use the matching direct database host");
+  const direct = db.hostname === `db.${ref}.supabase.co`;
+  const sessionPooler = /^aws-\d+-[a-z]+(?:-[a-z]+)+-\d+\.pooler\.supabase\.com$/.test(db.hostname)
+    && decodeURIComponent(db.username) === `postgres.${ref}`
+    && (db.port === "" || db.port === "5432");
+  assert.ok(direct || sessionPooler, "use the matching direct database host or project-scoped session pooler");
   assert.equal(confirmedRef, ref, "production export requires --confirm-project-ref <same-ref>");
   assert.ok(serviceKey, "SUPABASE_SERVICE_ROLE_KEY is required");
 }
