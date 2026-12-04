@@ -25,6 +25,7 @@ const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const databaseUrl = process.env.SUPABASE_DB_URL;
 const testLoopback = has("--allow-loopback-test");
 const dockerTestClient = process.env.LT_BACKUP_DOCKER_CLIENT === "true";
+const baseline = has("--pre-migration-baseline");
 const execute = has("--execute");
 const iso = new Date().toISOString().replaceAll(":", "").replaceAll("-", "");
 const loopbackHosts = new Set(["127.0.0.1", "localhost"]);
@@ -143,7 +144,15 @@ try {
   };
   phase = "public database snapshot dump and WAL consistency check";
   const databaseLsnBeforeDump = await readDatabaseLsn();
-  const dumpArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--serializable-deferrable", "--schema=public", "--schema=supabase_migrations", "--schema=lt_signup", "--exclude-table-data=lt_signup.admissions", "--no-owner", "--file", dockerTestClient ? "/backup/public.dump" : dumpPath];
+  if (baseline) {
+    const check = "select to_regclass('public.lt_withdrawals') is null and to_regclass('public.lt_reports') is null and to_regnamespace('lt_signup') is null and to_regclass('supabase_migrations.schema_migrations') is null";
+    const args = [...lsnArgs.slice(0, -1), check];
+    const pristine = dockerTestClient
+      ? await runCapture("docker", ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", ...args], dbEnv)
+      : await runCapture("psql", args, dbEnv);
+    assert.equal(pristine, "t", "pre-migration baseline requires the verified original schema");
+  }
+  const dumpArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--serializable-deferrable", "--schema=public", ...(baseline ? [] : ["--schema=supabase_migrations", "--schema=lt_signup", "--exclude-table-data=lt_signup.admissions"]), "--no-owner", "--file", dockerTestClient ? "/backup/public.dump" : dumpPath];
   if (dockerTestClient) {
     assert.ok(isLoopback, "containerized pg_dump is allowed only against loopback");
     await run("docker", ["run", "--rm", "--network", "host", "--volume", `${snapshotDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_dump", ...dumpArgs], dbEnv);
@@ -189,9 +198,10 @@ try {
   assert.ok(toc, "managed Auth/Storage hook inventory could not be read");
   const tocLines = toc.split(/\r?\n/);
   const hookEntries = tocLines.filter((line) => line.startsWith(";") || /^\d+;\s+\d+\s+\d+\s+POLICY\s+storage\s+objects\s/.test(line) || /^\d+;\s+\d+\s+\d+\s+TRIGGER\s+(auth\s+users|storage\s+objects)\s+lt_/.test(line));
-  for (const expected of ["lt_finish_withdrawal", "lt_deny_pending_auth_update", "lt_check_photo_write", "lt_deny_pending_photo_write"]) assert.ok(hookEntries.some((line) => line.includes(` ${expected} `)), `managed trigger is absent from hook inventory: ${expected}`);
+  if (baseline) assert.ok(!hookEntries.some(line => / TRIGGER (auth users|storage objects) lt_/.test(line)), "unexpected application trigger before migrations");
+  for (const expected of baseline ? [] : ["lt_finish_withdrawal", "lt_deny_pending_auth_update", "lt_check_photo_write", "lt_deny_pending_photo_write"]) assert.ok(hookEntries.some((line) => line.includes(` ${expected} `)), `managed trigger is absent from hook inventory: ${expected}`);
   assert.ok(hookEntries.some((line) => line.includes(" POLICY storage objects ")), "Storage object RLS policies are missing from hook inventory");
-  const deferredGuardNames = new Set(["lt_deny_pending_auth_update", "lt_check_photo_write", "lt_deny_pending_photo_write"]);
+  const deferredGuardNames = new Set(baseline ? [] : ["lt_deny_pending_auth_update", "lt_check_photo_write", "lt_deny_pending_photo_write"]);
   const deferredGuardEntries = hookEntries.filter((line) =>
     [...deferredGuardNames].some((name) => line.includes(` ${name} `))
   );
@@ -364,6 +374,7 @@ try {
   phase = "snapshot manifest finalization";
   const finishedAt = new Date().toISOString();
   const manifest = { format: "like-turtle-backup-v1", projectRef: ref, startedAt, finishedAt, databaseLsn: { beforeDump: databaseLsnBeforeDump, afterDump: databaseLsnAfterDump }, storageTransfer, consistency: "The public database dump uses a serializable-deferrable transaction snapshot. PostgreSQL WAL position is read immediately before and after the dump; any movement leaves the snapshot incomplete. Auth users, Storage object inventories and bucket settings are hashed before and after export; changed inventories leave the snapshot incomplete. Cross-service atomicity is not available, and application path references are checked against Storage objects before completion.", inventory: { authUsers: initialUsers.length, authSha256: initialAuthFingerprint, storageObjects: initialStorageInventory.length, storageSha256: initialStorageFingerprint, storageBuckets: buckets.length, bucketSettingsSha256: initialBucketFingerprint }, limitations: ["Auth passwords, identities, MFA factors, signing keys, sessions, and Auth settings are not included; restore generates temporary passwords and requires password reset.", "Supabase-managed database objects and project settings outside public/supabase_migrations plus selected Auth/Storage policies and project-owned triggers require separate managed-service setup."], files };
+  if (baseline) manifest.schemaStage = "pre-001";
   if (recoveryBucket) manifest.withdrawalRecovery = "storage-journal";
   await writeFile(path.join(snapshotDir, "manifest.json"), JSON.stringify(manifest, null, 2), { mode: 0o600, flag: "wx" });
   if (!isLoopback) assertWindowsBackupEncryption(snapshotDir, true);

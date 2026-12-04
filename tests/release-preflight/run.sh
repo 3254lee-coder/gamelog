@@ -37,6 +37,16 @@ if [[ "$(db -qAt -c "select to_regclass('supabase_migrations.schema_migrations')
   [[ "$(db -qAt -c 'select count(*) from supabase_migrations.schema_migrations')" == 0 ]]
   db -c 'drop table supabase_migrations.schema_migrations' >/dev/null
 fi
+export BACKUP_ROOT="$workdir/baseline-backup"
+mkdir -p "$BACKUP_ROOT"
+export WITHDRAWAL_TOMBSTONE_SCOPE=abcdefghijklmnopqrst
+export WITHDRAWAL_TOMBSTONE_KEY="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64"))')"
+export WITHDRAWAL_TOMBSTONE_PATH="$workdir/synthetic-ledger" WITHDRAWAL_TOMBSTONE_HEAD_PATH="$workdir/synthetic-head"
+witness_dir="$(mktemp -d /dev/shm/lt-baseline.XXXXXX)"
+export WITHDRAWAL_TOMBSTONE_WITNESS_PATH="$witness_dir/synthetic-witness"
+node "$root/tests/supabase/initialize-withdrawal-fixture.mjs"
+SUPABASE_URL="$API_URL" SUPABASE_DB_URL="$DB_URL" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" LT_BACKUP_DOCKER_CLIENT=true \
+  node "$root/scripts/ops-backup.mjs" --execute --allow-loopback-test --pre-migration-baseline --project-ref "$WITHDRAWAL_TOMBSTONE_SCOPE"
 mkdir -p "$workdir/supabase/migrations"
 for source in "$root"/supabase/migrations/0{01,02,03,04,05,06,07,08,09,10}_*.sql; do
   filename="$(basename "$source")"
@@ -81,3 +91,19 @@ rm -- "$workdir/supabase/migrations/020_release_failure_probe.sql"
 printf '%s\n' 'PASS: CLI no-op rerun and failed migration rollback preserve catalog and tracked versions'
 db -c "notify pgrst, 'reload schema'" >/dev/null
 node "$root/tests/release-preflight/storage.mjs" after
+supabase stop --no-backup >/dev/null
+mkdir "$workdir/restore"
+cd "$workdir/restore"
+supabase init >/dev/null
+supabase start --network-id "$network" -x studio,imgproxy,logflare,vector,edge-runtime,realtime,mailpit >/dev/null
+set -a
+source <(supabase status -o env)
+set +a
+snapshots=("$BACKUP_ROOT"/lt-backup-*)
+[[ "${#snapshots[@]}" == 1 ]]
+SUPABASE_URL="$API_URL" SUPABASE_DB_URL="$DB_URL" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_ANON_KEY="$ANON_KEY" LT_RESTORE_DOCKER_CLIENT=true \
+  node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "${snapshots[0]}" --backup-root "$BACKUP_ROOT" \
+    --withdrawal-ledger "$WITHDRAWAL_TOMBSTONE_PATH" --withdrawal-head "$WITHDRAWAL_TOMBSTONE_HEAD_PATH" --withdrawal-witness "$WITHDRAWAL_TOMBSTONE_WITNESS_PATH"
+rm -f -- "$WITHDRAWAL_TOMBSTONE_WITNESS_PATH"
+rmdir "$witness_dir"
+echo "PASS: pre-001 baseline recovered on blank loopback and upgraded with original synthetic accounts and photo bytes"

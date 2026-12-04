@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
-import { access, lstat, readFile, realpath } from "node:fs/promises";
+import { access, lstat, readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { createWithdrawalJournal, withdrawalJournalBucket } from "../lib/withdrawal-journal.mjs";
@@ -333,6 +333,24 @@ if (dockerClient) {
 } else {
   await run("pg_restore", ["--exit-on-error", "--no-owner", "--use-list", deferredListPath, "--dbname", databaseName, "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), path.join(snapshotDir, "managed-hooks.dump")], pgEnv, "deferred withdrawal guard restore");
 }
+const runRestoreSql = (sql, label) => {
+  const args = ["--host", db.hostname, "--port", db.port || "5432", "--username",
+    decodeURIComponent(db.username), "--dbname", databaseName, "-XqAt", "-v", "ON_ERROR_STOP=1", "-c", sql];
+  return runCapture(dockerClient ? "docker" : "psql", dockerClient
+    ? ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", ...args]
+    : args, pgEnv, label);
+};
+if (manifest.schemaStage === "pre-001") {
+  // This tool operates only on the blank loopback restore target. Upgrade the
+  // recovered baseline before checking grants and replaying current deletions.
+  const directory = new URL("../supabase/migrations/", import.meta.url);
+  const migrations = (await readdir(directory)).filter(name => /^0\d\d_.*\.sql$/.test(name)).sort();
+  fail(migrations.length === 19 && migrations.every((name, index) =>
+    Number(name.slice(0, 3)) === index + 1), "review the baseline upgrade sequence before restoring");
+  for (const name of migrations) {
+    await runRestoreSql(await readFile(new URL(name, directory), "utf8"), "isolated baseline upgrade " + name.slice(0, 3));
+  }
+}
 const hookCounts = await runCapture(dockerClient ? "docker" : "psql", dockerClient
   ? ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", "--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-XAt", "-c", "select (select count(*) from pg_trigger where not tgisinternal and tgname in ('lt_finish_withdrawal','lt_deny_pending_auth_update','lt_check_photo_write','lt_deny_pending_photo_write'))::text || '|' || (select count(*) from pg_policies where schemaname='storage' and tablename='objects')::text || '|' || (select (has_table_privilege('anon','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','INSERT') and has_table_privilege('authenticated','public.tortoise_posts','UPDATE') and has_table_privilege('authenticated','public.tortoise_posts','DELETE'))::text)"]
   : ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", databaseName, "-XAt", "-c", "select (select count(*) from pg_trigger where not tgisinternal and tgname in ('lt_finish_withdrawal','lt_deny_pending_auth_update','lt_check_photo_write','lt_deny_pending_photo_write'))::text || '|' || (select count(*) from pg_policies where schemaname='storage' and tablename='objects')::text || '|' || (select (has_table_privilege('anon','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','SELECT') and has_table_privilege('authenticated','public.tortoise_posts','INSERT') and has_table_privilege('authenticated','public.tortoise_posts','UPDATE') and has_table_privilege('authenticated','public.tortoise_posts','DELETE'))::text)"], pgEnv, "restored Auth/Storage and public grant verification");
@@ -348,13 +366,6 @@ if (withdrawnUsers.length) {
   const withdrawnIds = new Set(withdrawnUsers.map((user) => user.id));
   // Old snapshots can contain the earlier anonymising function. Install the
   // current policy on the isolated restore before replaying any deletion.
-  const runRestoreSql = (sql, label) => {
-    const args = ["--host", db.hostname, "--port", db.port || "5432", "--username",
-      decodeURIComponent(db.username), "--dbname", databaseName, "-XqAt", "-v", "ON_ERROR_STOP=1", "-c", sql];
-    return runCapture(dockerClient ? "docker" : "psql", dockerClient
-      ? ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", ...args]
-      : args, pgEnv, label);
-  };
   const installed = await runRestoreSql("select position('unlinked member photo needs review' in pg_get_functiondef('public.lt_prepare_withdrawal(uuid)'::regprocedure)) > 0", "withdrawal policy version");
   if (installed !== "t") {
     const migration = await readFile(new URL("../supabase/migrations/019_complete_withdrawal.sql", import.meta.url), "utf8");
