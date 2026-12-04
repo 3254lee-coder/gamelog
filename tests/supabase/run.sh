@@ -63,6 +63,17 @@ apply_test_migrations() {
 }
 apply_test_migrations
 psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$root/tests/supabase/withdrawal-intake.sql"
+# Exercise the managed-only worker SQL on loopback in one rolled-back transaction.
+# Rewrite the destination as well so a regression cannot wake the managed project.
+{
+  echo 'begin;'
+  sed -e '/^begin;$/d' -e '/^commit;$/d' -e 's|https://ibytkmyneravfwfzmdbs.supabase.co|http://127.0.0.1:54321|g' \
+    "$root/tests/supabase/managed-isolated-withdrawal-worker.sql" \
+    "$root/tests/supabase/managed-isolated-withdrawal-wake.sql"
+  cat "$root/tests/supabase/managed-isolated-withdrawal-worker-check.sql"
+  echo 'rollback;'
+} > "$workdir/worker-check.sql"
+psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -f "$workdir/worker-check.sql"
 psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "create schema recovery_probe; create table recovery_probe.synthetic_records(id uuid primary key,payload jsonb not null)"
 # Supabase CLI normally records applied migration versions in this catalog.
 # The harness applies SQL files directly, so mirror its metadata with synthetic versions.
