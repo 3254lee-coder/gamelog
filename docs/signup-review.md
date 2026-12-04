@@ -13,7 +13,7 @@
 
 ## 환경 적용 및 롤백
 
-1. 017은 백업과 검수가 끝난 승인된 대상에 적용한다. 신규 공개 가입을 열기 전에 Supabase의 Postgres Before User Created Hook을 `pg-functions://postgres/lt_signup/before_user_created`에 연결한다. 기존 운영 Auth SMTP, 메일 서식과 비밀번호 재설정 설정을 건드리지 않는다.
+1. 017과 018은 백업과 검수가 끝난 승인된 대상에 적용한다. 신규 공개 가입을 열기 전에 Supabase의 Postgres Before User Created Hook을 `pg-functions://postgres/lt_signup/before_user_created`에 연결한다. 기존 운영 Auth SMTP, 메일 서식과 비밀번호 재설정 설정을 건드리지 않는다.
 2. Vercel 서버 전용 `SUPABASE_SERVICE_ROLE_KEY`와 공개 Supabase 설정을 같은 대상 프로젝트에 묶는다. 접근 보호된 Preview의 격리 환경으로 먼저 검증한다. 코드가 배포되어도 Hook이 연결되지 않은 프로젝트는 직접 Auth 요청을 막는다고 판정할 수 없다. Hook 및 애플리케이션을 함께 전환하고 운영 공개 가입 재개 전에 확인한다.
 3. 비인가 함수 호출, 승인 없는 직접 가입, 대상 이메일·연령대 불일치, 거절·철회·만료·재사용과 두 동의 항목의 누락을 점검한다. 기존 회원 로그인과 가입 OTP·재설정은 변경 영향 범위를 확인한다. 운영자 확인 방법과 메일 증빙의 법적 적합성은 합성 시험과 별도로 검수한다.
 4. 가입 이상 시 공개 신규 가입을 안전하게 중단하고 기존 회원 로그인·복구를 확인한다. 코드만 되돌렸을 때 Hook이 승인 없는 예전 가입을 거부하는 것은 정상이다. 승인된 이전 절차가 준비되기 전에는 Hook을 해제해 가입을 열지 않는다.

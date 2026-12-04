@@ -36,8 +36,9 @@ setToml("auth.hook.before_user_created", "uri", '"pg-functions://postgres/lt_sig
 
 const migrationsDir = join(project, "supabase", "migrations");
 await mkdir(migrationsDir, { recursive: true });
-await copyFile(new URL("../../supabase/migrations/017_signup_admissions.sql", import.meta.url),
-  join(migrationsDir, "017_signup_admissions.sql"));
+for (const migration of ["017_signup_admissions.sql", "018_strip_signup_metadata_on_update.sql"]) {
+  await copyFile(new URL(`../../supabase/migrations/${migration}`, import.meta.url), join(migrationsDir, migration));
+}
 
 const templateDir = join(project, "supabase", "templates");
 await mkdir(templateDir, { recursive: true });
