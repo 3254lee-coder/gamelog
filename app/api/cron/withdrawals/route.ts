@@ -31,6 +31,10 @@ export async function GET(request: Request) {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store", redirect: "error" }) },
     });
+    const sessionGuard = await db.rpc("lt_has_live_session");
+    if (sessionGuard.error || sessionGuard.data !== false) {
+      return new Response(null, { status: 503 });
+    }
     const result = await createWithdrawalJournal(db.storage, scope, generation, parseLedgerKey(key)).drain(db);
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch {

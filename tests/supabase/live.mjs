@@ -412,6 +412,12 @@ assert.equal(adminWithdrawal.status,200);
 assert.equal((await adminWithdrawal.json()).status,"complete");
 const deletedAdminAccount=await admin.auth.admin.getUserById(adminUid);
 assert.ok(deletedAdminAccount.error && (deletedAdminAccount.error.status===404 || deletedAdminAccount.error.code==="user_not_found"));
+assert.equal((await moderationAdmin.rpc("get_tortoise_admin_dashboard")).error?.code,"42501");
+assert.equal((await moderationAdmin.rpc("get_tortoise_withdrawal_queue")).error?.code,"42501");
+assert.deepEqual(ok(await moderationAdmin.from("lt_reports").select("id")),[]);
+const formerMemberUpload=await A.client.storage.from(gallery).upload(A.id+"/after-withdrawal.png",new Uint8Array([1,2,3]),{contentType:"image/png"});
+assert.ok(formerMemberUpload.error,"an access token held before withdrawal must not authorize a new Storage upload");
+console.log("PASS: withdrawn member access tokens cannot upload photos or read the administrator dashboard, withdrawal queue or reports");
 ok(await admin.from("lt_test_admins").delete().eq("user_id",adminUid));
 
 const remaining=ok(await B.client.from("tortoise_posts").select().eq("id",post.id).single());

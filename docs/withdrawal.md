@@ -23,6 +23,7 @@
 `storage-journal` 모드는 기존 탈퇴 요청, 사진 소유권 검사, Storage API 삭제, Auth 삭제를 재사용한다. 이전 파일 원장·Witness 모드는 해당 방식을 사용한 복구점의 검증을 위해 유지한다. 두 처리기를 같은 프로젝트에서 함께 사용하면 각각의 복구 기록이 누락될 수 있다. 신규 전환 전에 기존 운영 삭제 이력 및 사용 가능한 백업을 대조한다. 과거 삭제 기록을 새 원장에 반영할 수 없는 경우 해당 복구점의 공개 복구를 보류한다.
 
 - 승인된 대상의 Supabase Storage API로 `lt-withdrawal-recovery` 비공개 버킷을 만든다. 허용 형식은 `application/json`, 객체 크기 상한은 1 MiB다. 비회원·일반 회원으로 읽기·등록·수정·삭제가 거부되는지 확인한다. 실제 운영 정책에 적용된 Storage 정책 전부를 대조한 뒤 진행한다.
+- `016`은 서명이 아직 유효해도 삭제되거나 로그아웃된 세션으로 회원 데이터·사진과 관리자 대시보드에 접근하는 것을 차단한다. 예약 처리기는 이 세션 확인 함수가 적용된 뒤에만 삭제를 시도한다. 이미 발급된 사진 서명 URL은 만료나 파일 삭제까지 공급자 설정에 따른 접근이 가능할 수 있다.
 - 해당 프로젝트에서 새로운 UUID 세대값을 정하고 서버 전용 환경에 `WITHDRAWAL_JOURNAL_GENERATION`, `WITHDRAWAL_TOMBSTONE_SCOPE`, `WITHDRAWAL_TOMBSTONE_KEY`를 설정한다. 초기화는 `node scripts/withdrawal-recovery-journal.mjs initialize <project-ref>`로 명시적으로 한 번 수행한다. 기존 객체를 덮어쓰거나 누락된 기록을 자동 재생성하지 않는다.
 - Vercel은 매일 03:00 KST가 속한 시간대에 예약 처리기를 호출하도록 구성한다. 호출 시각은 Hobby 스케줄의 실행 편차가 적용된다. HTTPS 요청의 `CRON_SECRET`과 프로젝트 ref를 검증한다. 처리기는 `WITHDRAWAL_PROCESSING_ENABLED=true` 및 `WITHDRAWAL_PROCESSING_MODE=storage-journal`가 함께 설정되어야 실행된다. 서버 역할 키나 무기한 전달 토큰을 DB HTTP 큐에 저장하지 않는다.
 - 작업 한 번에 최대 3개 요청을 검사한다. 순서는 암호화된 커서로 이어받는다. 삭제 전 회원 UUID의 HMAC 표식을 기록하고 다시 읽어 검증한다. 처리 실패는 요청과 잠금을 보존해 다음 주기에 이어간다. Auth에서 계정 부재를 확인한 경우에만 완료로 집계한다. 비정상 종료 후 `worker.lock`이 남으면 이전 호출과 원격 쓰기가 종료됐음을 확인하고 기록을 점검한 뒤에만 잠금을 해제한다. 단순 시간 만료로 승계하지 않는다.

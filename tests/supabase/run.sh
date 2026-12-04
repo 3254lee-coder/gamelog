@@ -83,11 +83,11 @@ psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "create schema recovery_probe; 
 # Supabase CLI normally records applied migration versions in this catalog.
 # The harness applies SQL files directly, so mirror its metadata with synthetic versions.
 psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "create schema supabase_migrations; create table supabase_migrations.schema_migrations(version text primary key, statements text[], name text)"
-psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "insert into supabase_migrations.schema_migrations(version) values ('001'),('002'),('003'),('004'),('005'),('006'),('007'),('008'),('009'),('010'),('011'),('012'),('013'),('014'),('015')"
+psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c "insert into supabase_migrations.schema_migrations(version) values ('001'),('002'),('003'),('004'),('005'),('006'),('007'),('008'),('009'),('010'),('011'),('012'),('013'),('014'),('015'),('016')"
 # Execute the operator-facing preflight only against this disposable loopback database.
 psql --dbname="$DB_URL" -X -qAt -v ON_ERROR_STOP=1 \
   -f "$root/supabase/migration_preflight.sql" > "$workdir/migration_preflight.json"
-node -e 'const fs=require("node:fs");const assert=require("node:assert/strict");const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));assert.equal(d.format,"like-turtle-migration-preflight-v1");assert.equal(d.storage_protect_delete_definition_re_read,false);assert.ok(d.tables.some(t=>t.schema==="public"&&t.name==="reviews"&&t.present));assert.ok(d.tables.some(t=>t.schema==="storage"&&t.name==="objects"&&t.present));assert.ok(d.migration_rpc_metadata.some(f=>f.name==="lt_deny_pending_auth_update"));assert.deepEqual(d.applied_migration_versions,["001","002","003","004","005","006","007","008","009","010","011","012","013","014","015"]);assert.ok(!JSON.stringify(d).includes("synthetic-game"));' \
+node -e 'const fs=require("node:fs");const assert=require("node:assert/strict");const d=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));assert.equal(d.format,"like-turtle-migration-preflight-v1");assert.equal(d.storage_protect_delete_definition_re_read,false);assert.ok(d.tables.some(t=>t.schema==="public"&&t.name==="reviews"&&t.present));assert.ok(d.tables.some(t=>t.schema==="storage"&&t.name==="objects"&&t.present));assert.ok(d.migration_rpc_metadata.some(f=>f.name==="lt_deny_pending_auth_update"));assert.deepEqual(d.applied_migration_versions,["001","002","003","004","005","006","007","008","009","010","011","012","013","014","015","016"]);assert.ok(!JSON.stringify(d).includes("synthetic-game"));' \
   "$workdir/migration_preflight.json"
 psql --dbname="$DB_URL" -X -c "notify pgrst, 'reload schema'"
 sleep 2
@@ -183,12 +183,20 @@ full_restore_workdir="$(mktemp -d)"
     echo "corrupt backup was accepted" >&2
     exit 1
   fi
-  grep -q 'snapshot integrity mismatch' "$workdir/corrupt-restore.log"
+  if ! grep -q 'snapshot integrity mismatch' "$workdir/corrupt-restore.log"; then
+    echo 'Unexpected corrupted-snapshot failure in synthetic restore' >&2
+    grep -m1 -E '^(Error|TypeError|AssertionError)' "$workdir/corrupt-restore.log" >&2 || true
+    exit 1
+  fi
   if SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" +    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir" --withdrawal-recovery-export "$WITHDRAWAL_REPLAY_FIXTURE.old" --backup-root "$workdir/ops-backup" >"$workdir/stale-recovery.log" 2>&1; then
     echo "stale withdrawal recovery export was accepted" >&2
     exit 1
   fi
-  grep -q 'Current withdrawal recovery revision was not independently confirmed' "$workdir/stale-recovery.log"
+  if ! grep -q 'Current withdrawal recovery revision was not independently confirmed' "$workdir/stale-recovery.log"; then
+    echo 'Unexpected stale-journal failure in synthetic restore' >&2
+    grep -m1 -E '^(Error|TypeError|AssertionError)' "$workdir/stale-recovery.log" >&2 || true
+    exit 1
+  fi
   untouched_users="$(NODE_PATH="$root/node_modules" API_URL="$API_URL" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" node -e 'const {createClient}=require("@supabase/supabase-js");(async()=>{const c=createClient(process.env.API_URL,process.env.SERVICE_ROLE_KEY);const r=await c.auth.admin.listUsers({page:1,perPage:1});if(r.error)process.exit(2);process.stdout.write(String(r.data.users.length))})()')"
   [[ "$untouched_users" == "0" ]]
   echo "PASS: damaged full snapshot was rejected before the isolated target changed"
