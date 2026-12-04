@@ -259,7 +259,11 @@ if (dockerClient) {
 }
 
 const clientsByUser = new Map();
+const storageOwnerIds = new Set([...objectMap.values()].map((object) => object.path.split("/")[0]));
 for (const user of users) {
+  const confirmed = user.email ? user.email_confirmed_at : user.phone_confirmed_at;
+  // An unconfirmed account without a Storage upload needs no owner session.
+  if (!confirmed && !storageOwnerIds.has(user.id)) continue;
   const password = restoredPasswords.get(user.id);
   const client = createClient(api.origin, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const credentials = user.email ? { email: user.email, password } : user.phone ? { phone: user.phone, password } : null;
@@ -459,8 +463,14 @@ for (let page = 1; ; page++) {
   if (result.data.users.length < 500) break;
 }
 fail(restoredAuth.length === activeSnapshotUsers.length && activeSnapshotUsers.every((user) => restoredAuth.some((row) => row.id === user.id)), "restored Auth UUID inventory differs from snapshot and withdrawal ledger");
+fail(activeSnapshotUsers.every((user) => {
+  const row = restoredAuth.find(({ id }) => id === user.id);
+  return Boolean(row.email_confirmed_at) === Boolean(user.email_confirmed_at)
+    && Boolean(row.phone_confirmed_at) === Boolean(user.phone_confirmed_at);
+}), "restored Auth confirmation states differ from snapshot");
 if (activeSnapshotUsers.length) {
-  const first = activeSnapshotUsers.find((user) => user.email && restoredPasswords.has(user.id));
+  const first = activeSnapshotUsers.find((user) => user.email && user.email_confirmed_at
+    && !pendingIds.has(user.id) && restoredPasswords.has(user.id));
   if (first) {
     const authClient = createClient(api.origin, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const signedIn = await authClient.auth.signInWithPassword({ email: first.email, password: restoredPasswords.get(first.id) });

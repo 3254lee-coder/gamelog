@@ -43,7 +43,7 @@ if (isLoopback) {
   assert.equal(api.origin, `https://${ref}.supabase.co`, "project ref does not match API host");
   const direct = db.hostname === `db.${ref}.supabase.co`;
   const sessionPooler = /^aws-\d+-[a-z]+(?:-[a-z]+)+-\d+\.pooler\.supabase\.com$/.test(db.hostname)
-    && decodeURIComponent(db.username) === `postgres.${ref}`
+    && [`postgres.${ref}`, `cli_login_postgres.${ref}`].includes(decodeURIComponent(db.username))
     && (db.port === "" || db.port === "5432");
   assert.ok(direct || sessionPooler, "use the matching direct database host or project-scoped session pooler");
   assert.equal(confirmedRef, ref, "production export requires --confirm-project-ref <same-ref>");
@@ -135,6 +135,9 @@ try {
   const initialStorageInventory = await listStorageInventory();
   const initialStorageFingerprint = digestJson(initialStorageInventory);
   const pgpass = decodeURIComponent(db.password);
+  const dumpRoleArgs = !isLoopback && decodeURIComponent(db.username) === `cli_login_postgres.${ref}`
+    ? ["--role=postgres"]
+    : [];
   const dbName = decodeURIComponent(db.pathname.slice(1));
   const dumpPath = path.join(snapshotDir, "public.dump");
   const dbEnv = { ...process.env, PGPASSWORD: pgpass, PGSSLMODE: isLoopback ? "disable" : "require" };
@@ -161,8 +164,9 @@ try {
     assert.ok(isLoopback, "containerized pg_dump is allowed only against loopback");
     await run("docker", ["run", "--rm", "--network", "host", "--volume", `${snapshotDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_dump", ...dumpArgs], dbEnv);
   } else {
-    await run("pg_dump", dumpArgs, dbEnv);
+    await run("pg_dump", [...dumpRoleArgs, ...dumpArgs], dbEnv);
   }
+  phase = "post-dump WAL consistency check";
   const databaseLsnAfterDump = await readDatabaseLsn();
   assertDatabaseLsnStable(databaseLsnBeforeDump, databaseLsnAfterDump);
   const dockerPrefix = ["run", "--rm", "--network", "host", "--volume", `${snapshotDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17"];
@@ -190,7 +194,7 @@ try {
   const managedHooksPath = path.join(snapshotDir, "managed-hooks.dump");
   const hooksArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--schema=auth", "--schema=storage", "--schema-only", "--section=post-data", "--no-owner", "--no-acl", "--file", dockerTestClient ? "/backup/managed-hooks.dump" : managedHooksPath];
   if (dockerTestClient) await run("docker", [...dockerPrefix, "pg_dump", ...hooksArgs], dbEnv);
-  else await run("pg_dump", hooksArgs, dbEnv);
+  else await run("pg_dump", [...dumpRoleArgs, ...hooksArgs], dbEnv);
   const toc = dockerTestClient
     ? await new Promise((resolve, reject) => {
       const child = spawn("docker", [...dockerPrefix, "pg_restore", "--list", "/backup/managed-hooks.dump"], { env: dbEnv, stdio: ["ignore", "pipe", "ignore"] });
