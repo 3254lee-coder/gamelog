@@ -15,6 +15,7 @@ const desktop=await browser.newPage({viewport:{width:1366,height:850}});
 try {
   await mobile.goto(base+"/login");
   await mobile.getByRole("button",{name:"회원가입하기"}).click();
+  await mobile.getByLabel("가입 연령대").selectOption("adult");
   await mobile.getByPlaceholder("2~20자 닉네임").fill("가입검증");
   await mobile.locator('input[type=email]').fill(email);
   await mobile.locator('input[type=password]').fill(password);
