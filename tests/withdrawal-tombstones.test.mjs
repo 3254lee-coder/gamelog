@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { appendWithdrawalTombstone, assertLedgerOutsideSnapshot, assertWitnessIndependent, assertWitnessMatchesLedger, initializeTombstoneLedger, initializeWithdrawalWitness, parseLedgerKey, readTombstoneLedger, readWithdrawalWitness } from "../lib/withdrawal-tombstones.mjs";
+import { appendWithdrawalTombstone, assertLedgerOutsideRoot, assertLedgerOutsideSnapshot, assertWitnessIndependent, assertWitnessMatchesLedger, initializeTombstoneLedger, initializeWithdrawalWitness, parseLedgerKey, readTombstoneLedger, readWithdrawalWitness } from "../lib/withdrawal-tombstones.mjs";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -51,6 +51,8 @@ test("restore requires the ledger and head checkpoint outside the snapshot tree"
     await writeFile(inside, "inside");
     assert.equal(path.basename(await assertLedgerOutsideSnapshot(outside, snapshot)), path.basename(outside));
     await assert.rejects(assertLedgerOutsideSnapshot(inside, snapshot), /outside the backup snapshot/);
+    await assertLedgerOutsideRoot(outside, snapshot);
+    await assert.rejects(assertLedgerOutsideRoot(path.join(snapshot, "..recovery"), snapshot), /independently/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

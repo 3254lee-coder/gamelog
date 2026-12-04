@@ -188,7 +188,8 @@ full_restore_workdir="$(mktemp -d)"
     grep -m1 -E '^(Error|TypeError|AssertionError)' "$workdir/corrupt-restore.log" >&2 || true
     exit 1
   fi
-  if SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" +    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir" --withdrawal-recovery-export "$WITHDRAWAL_REPLAY_FIXTURE.old" --backup-root "$workdir/ops-backup" >"$workdir/stale-recovery.log" 2>&1; then
+  if SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
+    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$backup_dir" --withdrawal-recovery-export "$WITHDRAWAL_REPLAY_FIXTURE.old" --backup-root "$workdir/ops-backup" >"$workdir/stale-recovery.log" 2>&1; then
     echo "stale withdrawal recovery export was accepted" >&2
     exit 1
   fi
