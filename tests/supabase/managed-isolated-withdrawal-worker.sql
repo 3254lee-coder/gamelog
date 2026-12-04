@@ -5,12 +5,12 @@ create schema lt_isolated_worker;
 revoke all on schema lt_isolated_worker from public, anon, authenticated;
 create table lt_isolated_worker.state (
   singleton boolean primary key check (singleton),
-  token text not null,
+  token text,
   cursor_id uuid,
   ticks bigint not null default 0
 );
-insert into lt_isolated_worker.state(singleton, token)
-values (true, replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''));
+insert into lt_isolated_worker.state(singleton)
+values (true);
 
 create function public.lt_isolated_withdrawal_tick(worker_token text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -49,11 +49,7 @@ grant execute on function public.lt_isolated_withdrawal_tick(text) to service_ro
 
 create function lt_isolated_worker.dispatch() returns bigint
 language sql set search_path = '' as $$
-  select net.http_post(
-    url := 'https://ibytkmyneravfwfzmdbs.supabase.co/functions/v1/withdrawal-worker-isolated',
-    headers := jsonb_build_object('content-type','application/json','x-withdrawal-worker-token',token),
-    body := '{}'::jsonb, timeout_milliseconds := 6000
-  ) from lt_isolated_worker.state where singleton;
+  select null::bigint;
 $$;
 revoke all on function lt_isolated_worker.dispatch() from public, anon, authenticated;
 commit;
