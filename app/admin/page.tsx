@@ -747,7 +747,7 @@ export default function AdminPage() {
                   회원 탈퇴 요청
                 </h2>
                 <p className="mt-2 text-xs leading-6 text-[#829482]">
-                  요청을 검토한 뒤 승인된 운영자 처리 도구에서 합성 검증과 동일한 안전 확인 절차로 재처리하세요.
+                  요청은 승인 없이 매일 오전 3시대(한국시간)에 순차 처리합니다. 48시간 이상 미처리된 건은 예약 실행과 잠금 상태를 확인한 뒤 승인된 절차로 조치하세요.
                 </p>
                 {withdrawalQueueError ? (
                   <p role="alert" className="mt-4 text-sm text-red-600">{withdrawalQueueError}</p>
@@ -760,8 +760,8 @@ export default function AdminPage() {
                         <code className="break-all text-xs text-[#718573]">{request.owner_id}</code>
                         <span className="text-xs text-[#829482]">{formatDate(request.requested_at)}</span>
                         <span className="font-semibold text-[#668b6c]">
-                          {request.processing_state === "requested" ? "검토 대기" : request.processing_state === "privacy_prepared" ? "재시도 가능" : "처리 시작됨"}
-                          {request.retryable && " · 재처리 가능"}
+                          {request.processing_state === "requested" ? "접수 · 예약 대기" : request.processing_state === "privacy_prepared" ? "재처리 대기" : "처리 시작됨"}
+                          {Date.now() - Date.parse(request.requested_at) >= 48 * 60 * 60 * 1000 && " · 운영자 확인 필요"}
                         </span>
                       </div>
                     ))}

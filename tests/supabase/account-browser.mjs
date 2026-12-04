@@ -100,6 +100,10 @@ try {
   await withdrawPage.goto(base+"/login");await withdrawPage.locator("input[type=email]").fill(withdrawEmail);await withdrawPage.locator("input[type=password]").fill(withdrawPassword);await withdrawPage.locator('button[type=submit]').click();await withdrawPage.waitForURL(base+"/my");
   await withdrawPage.getByLabel("탈퇴 요청 본인 확인").fill(withdrawPassword);withdrawPage.once("dialog",dialog=>dialog.accept());await withdrawPage.getByRole("button",{name:"탈퇴 요청"}).click();
   await withdrawPage.waitForURL(base+"/login?withdrawal=pending");await withdrawPage.getByText(/탈퇴 요청이 접수되었습니다/).waitFor();
+  await withdrawPage.getByText(/매일 오전 3시대/).waitFor();
+  await withdrawPage.goto(base+"/login?withdrawal=complete");
+  await withdrawPage.getByText(/탈퇴 처리 상태를 확인할 수 없습니다/).waitFor();
+  assert.equal(await withdrawPage.getByText("회원 탈퇴가 완료되었습니다.").count(),0);
   const stillExists=await admin.auth.admin.getUserById(withdrawCreated.data.user.id);if(stillExists.error)throw stillExists.error;
   await withdrawPage.close();
 

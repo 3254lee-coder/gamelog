@@ -30,8 +30,14 @@ export default function LoginPage() {
   const [showSignupOtp, setShowSignupOtp] = useState(false);
   const [signupOtp, setSignupOtp] = useState("");
   const [message, setMessage] = useState("");
+  const initialNoticeRead = useRef(false);
   useEffect(() => {
+    if (initialNoticeRead.current) return;
+    initialNoticeRead.current = true;
+    let withdrawalResult: string | null = null;
     try {
+      withdrawalResult = window.sessionStorage.getItem("like-turtle:withdrawal-result");
+      window.sessionStorage.removeItem("like-turtle:withdrawal-result");
       const recoveryEmail = window.sessionStorage.getItem(PASSWORD_RESET_EMAIL_KEY);
       if (recoveryEmail) {
         setEmail(recoveryEmail);
@@ -41,8 +47,13 @@ export default function LoginPage() {
       // Login remains available with manual email entry when browser storage is unavailable.
     }
     const status = new URLSearchParams(window.location.search).get("withdrawal");
-    if (status === "pending") setMessage("탈퇴 요청이 접수되었습니다. 처리 중에는 다시 로그인하거나 데이터를 변경할 수 없습니다.");
-    if (status === "complete") setMessage("회원 탈퇴가 완료되었습니다.");
+    if (status === "pending" && withdrawalResult === "pending") {
+      setMessage("탈퇴 요청이 접수되었습니다. 계정 활동이 제한됩니다. 삭제는 매일 오전 3시대(한국시간)에 순차 처리하며, 지연되면 다음 일정에서 다시 처리합니다. 지연이 계속되면 하단의 회원 탈퇴 문의를 이용해 주세요.");
+    } else if (status === "complete" && withdrawalResult === "complete") {
+      setMessage("회원 탈퇴가 완료되었습니다.");
+    } else if (status === "pending" || status === "complete") {
+      setMessage("이 화면에서는 탈퇴 처리 상태를 확인할 수 없습니다. 하단의 회원 탈퇴 문의를 이용해 주세요.");
+    }
     if (new URLSearchParams(window.location.search).get("verified") === "1") setMessage("이메일 인증이 완료되었습니다. 로그인해 주세요.");
   }, []);
   const [busy, setBusy] = useState(false);

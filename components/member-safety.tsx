@@ -179,6 +179,11 @@ export function AccountSafety() {
         return;
       }
       await db.auth.signOut({ scope: "local" });
+      try {
+        window.sessionStorage.setItem("like-turtle:withdrawal-result", complete ? "complete" : "pending");
+      } catch {
+        // The login page can still show general withdrawal guidance.
+      }
       window.location.assign(complete ? "/login?withdrawal=complete" : "/login?withdrawal=pending");
       return;
     } finally {
@@ -226,6 +231,10 @@ export function AccountSafety() {
       <button disabled={busy || !password} onClick={withdraw}>
         탈퇴 요청
       </button>
+      <p className="mt-2 text-sm leading-6">
+        본인 확인 후 관리자 승인 없이 접수됩니다. 접수하면 계정 활동이 제한되고 이 기기에서 로그아웃됩니다.
+        삭제는 매일 오전 3시대(한국시간)에 순차 처리하며, 지연되면 다음 일정에서 다시 처리합니다.
+      </p>
       <p role="status">{msg}</p>
     </section>
   );
