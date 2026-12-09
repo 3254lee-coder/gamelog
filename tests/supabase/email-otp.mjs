@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 const apiUrl = process.env.API_URL;
 const anonKey = process.env.ANON_KEY;
 const mailpitUrl = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
+const otpOnly = process.env.LT_OTP_ONLY === "true";
 assert.ok(["http://127.0.0.1:54321", "http://localhost:54321"].includes(apiUrl));
 assert.equal(mailpitUrl, "http://127.0.0.1:54324");
 const clientFor = () => createClient(apiUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -53,6 +54,16 @@ function parseEmail(message) {
   const body = strings.map(({ value }) => value).join("\n");
   const code = body.match(/One-time code:\s*([0-9]{8})/i)?.[1];
   const tokenHash = body.match(/[?&]token=([A-Za-z0-9_-]+)/i)?.[1];
+  if (otpOnly) {
+    if (!code) console.error(JSON.stringify({
+      configuredSubject: /local (signup|recovery) test/i.test(String(message?.Subject ?? "")),
+      hasLabel: /One-time code:/i.test(body),
+      hasDefaultLink: /auth\/v1\/verify/i.test(body),
+    }));
+    assert.ok(code, "code-only template must deliver an eight-digit OTP");
+    assert.ok(!tokenHash && !/auth\/v1\/verify|\btoken_hash=|href\s*=/i.test(body), "code-only mail must not contain a credential-bearing link");
+    return { code };
+  }
   if (!code || !tokenHash) {
     // Keep diagnostics useful without ever printing an address, OTP, token hash, URL, or message body.
     const safeShape = {
@@ -95,6 +106,26 @@ async function signUp(label) {
 const signup = await signUp("signup-otp");
 const signupMail = await waitForEmail(signup.email);
 const signupCodes = parseEmail(signupMail);
+if (otpOnly) {
+  const confirmed = await signup.client.auth.verifyOtp({ email: signup.email, token: signupCodes.code, type: "signup" });
+  assert.ifError(confirmed.error);
+  assert.ok(confirmed.data.session);
+  await pause(1100);
+  const previous = new Set((await listFor(signup.email)).map(({ id }) => id));
+  assert.ifError((await signup.client.auth.resetPasswordForEmail(signup.email)).error);
+  const { code } = parseEmail(await waitForEmail(signup.email, previous));
+  const verified = await signup.client.auth.verifyOtp({ email: signup.email, token: code, type: "recovery" });
+  assert.ifError(verified.error);
+  assert.ok(verified.data.session);
+  const password = `${randomUUID()}Bb!`;
+  assert.ifError((await signup.client.auth.updateUser({ password })).error);
+  assert.ifError((await clientFor().auth.signInWithPassword({ email: signup.email, password })).error);
+  const removed = await server.auth.admin.deleteUser(confirmed.data.user.id);
+  assert.ifError(removed.error);
+  assert.equal((await server.auth.admin.getUserById(confirmed.data.user.id)).error?.status, 404);
+  console.log("PASS: isolated code-only signup and recovery, password login, and synthetic account cleanup");
+  process.exit(0);
+}
 assert.ok((await signup.client.auth.verifyOtp({ email: signup.email, token: otherCode(signupCodes.code), type: "signup" })).error,
   "wrong signup OTP must be rejected");
 const signupVerification = await signup.client.auth.verifyOtp({ email: signup.email, token: signupCodes.code, type: "signup" });

@@ -4,6 +4,7 @@ import { access, copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/p
 import { join } from "node:path";
 
 const project = process.argv[2];
+const otpOnly = process.env.LT_OTP_ONLY === "true";
 assert.ok(project, "temporary Supabase project path is required");
 const configPath = join(project, "supabase", "config.toml");
 let config = await readFile(configPath, "utf8");
@@ -30,7 +31,7 @@ function setToml(section, key, value) {
 setToml("auth.email", "enable_confirmations", "true");
 setToml("auth.email", "max_frequency", '"1s"');
 setToml("auth.email", "otp_length", "8");
-setToml("auth.email", "otp_expiry", "2");
+setToml("auth.email", "otp_expiry", otpOnly ? "60" : "2");
 setToml("auth.hook.before_user_created", "enabled", "true");
 setToml("auth.hook.before_user_created", "uri", '"pg-functions://postgres/lt_signup/before_user_created"');
 
@@ -42,7 +43,8 @@ for (const migration of ["017_signup_admissions.sql", "018_strip_signup_metadata
 
 const templateDir = join(project, "supabase", "templates");
 await mkdir(templateDir, { recursive: true });
-const template = (label) => `<!doctype html><html><body><p>${label}</p><a href="{{ .ConfirmationURL }}">이메일 확인</a><p>One-time code: {{ .Token }}</p></body></html>`;
+const link = otpOnly ? "" : '<a href="{{ .ConfirmationURL }}">이메일 확인</a>';
+const template = (label) => `<!doctype html><html><body><p>${label}</p>${link}<p>One-time code: {{ .Token }}</p></body></html>`;
 await writeFile(join(templateDir, "confirmation.html"), template("가입 확인"));
 await writeFile(join(templateDir, "recovery.html"), template("비밀번호 재설정"));
 setToml("auth.email.template.confirmation", "subject", '"LIKE TURTLE local signup test"');
@@ -52,7 +54,7 @@ setToml("auth.email.template.recovery", "content_path", '"./supabase/templates/r
 
 assert.match(config, /enable_confirmations\s*=\s*true/);
 assert.match(config, /otp_length\s*=\s*8/);
-assert.match(config, /otp_expiry\s*=\s*2/);
+assert.match(config, otpOnly ? /otp_expiry\s*=\s*60/ : /otp_expiry\s*=\s*2/);
 assert.match(config, /\[auth\.email\.template\.confirmation\][\s\S]*?content_path\s*=\s*"\.\/supabase\/templates\/confirmation\.html"/);
 assert.match(config, /\[auth\.email\.template\.recovery\][\s\S]*?content_path\s*=\s*"\.\/supabase\/templates\/recovery\.html"/);
 await access(join(project, "supabase", "templates", "confirmation.html"));
@@ -61,5 +63,5 @@ const configFiles = await readdir(join(project, "supabase"));
 assert.ok(!configFiles.includes("config.json") && !configFiles.includes("config.jsonc"),
   "converted TOML must be the only active Supabase config file");
 await writeFile(configPath, config);
-console.log("PASS: disposable local Auth configured for 8-digit OTP, short expiry, resend throttling, and link-plus-code templates");
+console.log(`PASS: disposable local Auth configured for 8-digit ${otpOnly ? "code-only" : "link-plus-code"} templates`);
 

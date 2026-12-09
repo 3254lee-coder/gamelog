@@ -40,28 +40,37 @@ assert.equal(canReuseStorageBytes(previousObject, { ...currentObject, metadata: 
 assert.equal(canReuseStorageBytes(previousObject, { ...currentObject, metadata: { ...currentObject.metadata, cacheControl: "7200" } }), false,
   "changed object metadata must be downloaded and recorded again");
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const ref = "abcdefghijklmnopqrst";
+const nameAt = (time) => "lt-backup-" + new Date(time).toISOString().replaceAll(":", "").replaceAll("-", "") + "-" + ref;
 async function snapshot(root, name, finishedAt, { incomplete = false } = {}) {
   const directory = path.join(root, name);
   await mkdir(directory, { recursive: true });
   const bytes = Buffer.from(`synthetic ${name}`);
   const files = [
-    ["sample.bin", bytes],
+    ["storage/tortoise-post-images/sample.bin", bytes],
     ["public.dump", Buffer.from("synthetic database")],
     ["managed-hooks.dump", Buffer.from("synthetic hooks")],
     ["managed-hooks.list", Buffer.from("synthetic hooks list")],
     ["auth-users.json", Buffer.from("[]")],
-    ["storage-manifest.json", Buffer.from(JSON.stringify({ buckets: [], objects: [] }))],
+    ["storage-manifest.json", Buffer.from(JSON.stringify({
+      buckets: [{ name: "tortoise-post-images" }],
+      objects: [{ bucket: "tortoise-post-images", path: "sample.bin", bytes: bytes.length, sha256: hash(bytes) }],
+    }))],
   ];
-  for (const [file, content] of files) await writeFile(path.join(directory, file), content);
+  for (const [file, content] of files) {
+    const target = path.join(directory, file);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, content);
+  }
   await writeFile(path.join(directory, "manifest.json"), JSON.stringify({
-    format: "like-turtle-backup-v1", finishedAt,
+    format: "like-turtle-backup-v1", projectRef: ref, finishedAt,
     files: files.map(([file, content]) => ({ path: file, bytes: content.length, sha256: hash(content) })),
   }));
   if (incomplete) await writeFile(path.join(directory, "INCOMPLETE"), "synthetic");
   return directory;
 }
 function run(root, ...extra) {
-  return spawnSync(process.execPath, [script, "--root", root, "--days", "30", ...extra], { encoding: "utf8" });
+  return spawnSync(process.execPath, [script, "--root", root, "--days", "30", "--project-ref", ref, ...extra], { encoding: "utf8" });
 }
 
 const tempRoot = await mkdtemp(path.join(os.tmpdir(), "lt-retention-"));
@@ -69,33 +78,42 @@ const root = path.join(tempRoot, "LIKE-TURTLE-backups");
 await mkdir(root);
 try {
   const now = Date.now();
-  const newest = await snapshot(root, "lt-backup-newest", new Date(now - 1_000).toISOString());
-  const oldOne = await snapshot(root, "lt-backup-old-1", new Date(now - 90 * 86400_000).toISOString());
-  const oldTwo = await snapshot(root, "lt-backup-old-2", new Date(now - 100 * 86400_000).toISOString());
-  const partial = await snapshot(root, "lt-backup-partial", new Date(now - 120 * 86400_000).toISOString(), { incomplete: true });
+  const atAge = (age) => now - age * 86400_000;
+  const make = (age, options) => snapshot(root, nameAt(atAge(age)), new Date(atAge(age)).toISOString(), options);
+  const newest = await make(0);
+  const oldOne = await make(90);
+  const oldTwo = await make(100);
+  const partial = await make(120, { incomplete: true });
+  const unexpected = await make(101);
+  await writeFile(path.join(unexpected, "unrelated.txt"), "must survive");
+  const expected = [path.basename(oldOne), path.basename(oldTwo)].sort();
+  const image = "storage/tortoise-post-images/sample.bin";
 
   const dryRun = run(root);
   assert.equal(dryRun.status, 0, dryRun.stderr);
   const dryReport = JSON.parse(dryRun.stdout.trim());
   assert.equal(dryReport.mode, "dry-run");
-  assert.deepEqual(dryReport.candidates.map((entry) => entry.name).sort(), ["lt-backup-old-1", "lt-backup-old-2"]);
-  assert.ok(dryReport.skippedIncompleteOrInvalid.includes("lt-backup-partial"));
-  await readFile(path.join(oldOne, "sample.bin"));
-  await readFile(path.join(oldTwo, "sample.bin"));
+  assert.deepEqual(dryReport.candidates.map((entry) => entry.name).sort(), expected);
+  assert.ok(dryReport.skippedIncompleteOrInvalid.includes(path.basename(partial)));
+  await readFile(path.join(oldOne, image));
+  await readFile(path.join(oldTwo, image));
 
   const noConfirm = run(root, "--execute");
   assert.notEqual(noConfirm.status, 0, "destructive mode must require exact root confirmation");
   const execute = run(root, "--execute", "--confirm-root", root);
-  assert.equal(execute.status, 0, execute.stderr);
-  assert.deepEqual(JSON.parse(execute.stdout.trim()).candidates.map((entry) => entry.name).sort(), ["lt-backup-old-1", "lt-backup-old-2"]);
-  await assert.rejects(readFile(path.join(oldOne, "sample.bin")), { code: "ENOENT" });
-  await assert.rejects(readFile(path.join(oldTwo, "sample.bin")), { code: "ENOENT" });
-  await readFile(path.join(newest, "sample.bin"));
-  await readFile(path.join(partial, "sample.bin"));
+  assert.equal(execute.status, 1, "overdue unverified folders must report failure for operator review");
+  const report = JSON.parse(execute.stdout.trim());
+  assert.deepEqual(report.candidates.map((entry) => entry.name).sort(), expected);
+  assert.deepEqual(report.overdueUnverified.sort(), [path.basename(partial), path.basename(unexpected)].sort());
+  await assert.rejects(readFile(path.join(oldOne, image)), { code: "ENOENT" });
+  await assert.rejects(readFile(path.join(oldTwo, image)), { code: "ENOENT" });
+  await readFile(path.join(newest, image));
+  await readFile(path.join(partial, image));
+  assert.equal(await readFile(path.join(unexpected, "unrelated.txt"), "utf8"), "must survive");
   const log = (await readFile(path.join(root, "retention-log.jsonl"), "utf8")).trim().split(/\r?\n/).map((line) => JSON.parse(line));
   assert.deepEqual(log.map((entry) => entry.event), ["delete-started", "delete-completed"]);
-  assert.deepEqual(log[1].removed.sort(), ["lt-backup-old-1", "lt-backup-old-2"]);
-  assert.equal(log[1].protected, "lt-backup-newest");
+  assert.deepEqual(log[1].removed.sort(), expected);
+  assert.equal(log[1].protected, path.basename(newest));
   console.log("PASS: retention defaults to dry-run, preserves newest/partial snapshots, confirms root and records synthetic deletion");
 } finally {
   await rm(tempRoot, { recursive: true, force: true });

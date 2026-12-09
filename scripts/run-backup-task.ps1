@@ -6,7 +6,8 @@ param(
   [int]$MinimumFreeGb = 5,
   [int]$Retries = 3,
   [ValidateRange(24, 8760)][int]$OverdueAfterHours = 192,
-  [string]$HealthcheckCredentialPath
+  [string]$HealthcheckCredentialPath,
+  [switch]$RetentionOnly
 )
 $ErrorActionPreference = 'Stop'
 $logRoot = "$env:LOCALAPPDATA\LikeTurtle\logs"
@@ -30,14 +31,17 @@ function Convert-SecureToText([Security.SecureString]$Value) {
   try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) }
   finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
 }
-$mutex = [Threading.Mutex]::new($false, 'Local\LikeTurtleWeeklyBackup')
+$mutex = [Threading.Mutex]::new($false, 'Global\LikeTurtleWeeklyBackup')
 $hasLock = $false
 try {
   $hasLock = $mutex.WaitOne(0)
-  if (-not $hasLock) { Write-Status 'SKIPPED duplicate run; another backup task owns the lock.'; exit 0 }
+  if (-not $hasLock) {
+    Write-Status 'SKIPPED another backup maintenance task owns the lock.'
+    if ($RetentionOnly) { exit 1 }
+    exit 0
+  }
   $markerWarning = Get-BackupMarkerWarning -Path $lastRunPath -Now (Get-Date) -OverdueAfterHours $OverdueAfterHours
   if ($markerWarning) { Write-Status $markerWarning }
-  if (-not (Test-Path -LiteralPath $CredentialPath -PathType Leaf)) { throw 'Encrypted credential file is missing.' }
   $resolvedBackupRoot = [IO.Path]::GetFullPath($BackupRoot)
   if ([IO.Path]::GetFileName($resolvedBackupRoot.TrimEnd('\')) -notin @('LIKE-TURTLE-backup','LIKE-TURTLE-backups')) { throw 'BackupRoot must be a dedicated LIKE-TURTLE-backup(s) directory.' }
   if (Test-Path -LiteralPath $resolvedBackupRoot) {
@@ -46,11 +50,20 @@ try {
   }
   $drive = [IO.Path]::GetPathRoot($resolvedBackupRoot)
   & (Join-Path $PSScriptRoot 'assert-backup-encryption.ps1') -TargetPath $resolvedBackupRoot
+  if ($RetentionOnly) {
+    $retention = Join-Path $PSScriptRoot 'ops-backup-retention.mjs'
+    $audit = & node $retention --root $resolvedBackupRoot --confirm-root $resolvedBackupRoot --project-ref $ProjectRef --days 30 --execute
+    $retentionCode = $LASTEXITCODE
+    foreach ($entry in $audit) { Write-Status "RETENTION $entry" }
+    if ($retentionCode -ne 0) { throw 'Retention could not finish or a recovery point requires operator action.' }
+    exit 0
+  }
+  if (-not (Test-Path -LiteralPath $CredentialPath -PathType Leaf)) { throw 'Encrypted credential file is missing.' }
   $disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($drive.TrimEnd('\'))'"
   if (-not $disk -or $disk.FreeSpace -lt ($MinimumFreeGb * 1GB)) { throw 'Backup volume has insufficient free space.' }
   New-Item -ItemType Directory -Path $resolvedBackupRoot -Force | Out-Null
   $identitySid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-  & icacls.exe $resolvedBackupRoot /inheritance:r /grant:r "*$identitySid`:(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /T /C | Out-Null
+  & icacls.exe $resolvedBackupRoot /inheritance:r /grant:r "*$identitySid`:(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'Could not restrict backup snapshot access to the current operator, SYSTEM, and local administrators.' }
   $probe = Join-Path $resolvedBackupRoot '.write-probe'
   [IO.File]::WriteAllText($probe, 'LIKE TURTLE backup permission check')
