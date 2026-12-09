@@ -7,7 +7,7 @@ const anonKey = process.env.ANON_KEY;
 const mailpitUrl = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 const otpOnly = process.env.LT_OTP_ONLY === "true";
 assert.ok(["http://127.0.0.1:54321", "http://localhost:54321"].includes(apiUrl));
-assert.equal(mailpitUrl, "http://127.0.0.1:54324");
+assert.ok(["http://127.0.0.1:54324", "http://127.0.0.1:55424"].includes(mailpitUrl));
 const clientFor = () => createClient(apiUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const server = createClient(apiUrl, process.env.SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
