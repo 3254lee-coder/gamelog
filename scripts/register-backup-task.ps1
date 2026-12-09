@@ -3,7 +3,7 @@ param(
   [Parameter(Mandatory=$true)][ValidatePattern('^[a-z0-9]{20}$')][string]$ProjectRef,
   [Parameter(Mandatory=$true)][string]$BackupRoot,
   [DayOfWeek]$WeeklyDay = [DayOfWeek]::Sunday,
-  [datetime]$WeeklyAt = [datetime]::Parse('03:00'),
+  [datetime]$WeeklyAt,
   [switch]$Apply,
   [switch]$Enable,
   [switch]$RetentionOnly,
@@ -11,6 +11,10 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if ($Enable -and -not $Apply) { throw '-Enable requires -Apply.' }
+if (-not $PSBoundParameters.ContainsKey('WeeklyAt')) {
+  $WeeklyAt = [datetime]::Today.AddHours(5)
+  if ($RetentionOnly) { $WeeklyAt = $WeeklyAt.AddMinutes(30) }
+}
 $taskName = if ($RetentionOnly) { 'LIKE TURTLE Daily Backup Retention' } else { 'LIKE TURTLE Weekly Supabase Backup' }
 $taskPath = '\LIKE TURTLE\'
 $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
