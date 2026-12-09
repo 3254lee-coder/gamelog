@@ -93,6 +93,12 @@ function Get-NewBackupSnapshot {
 function Send-VerifiedBackupHeartbeat {
   param([int]$BackupExitCode, [IO.DirectoryInfo]$VerifiedSnapshot, [string]$CredentialPath)
   if ($BackupExitCode -ne 0 -or !$VerifiedSnapshot -or !$CredentialPath) { return $false }
+  Send-BackupMonitorSignal -CredentialPath $CredentialPath
+}
+
+function Send-BackupMonitorSignal {
+  param([string]$CredentialPath, [switch]$Failure)
+  if (!$CredentialPath) { return $false }
   # Inherited web-cmdlet defaults must not attach headers, a body, or tracing.
   $PSDefaultParameterValues = @{}
   $ProgressPreference = 'SilentlyContinue'
@@ -104,8 +110,9 @@ function Send-VerifiedBackupHeartbeat {
     $checkId = [Net.NetworkCredential]::new('', $secret).Password
     if ($checkId -cnotmatch '\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z') { throw 'Invalid check ID' }
     # Only the provider-issued check ID goes to the fixed HTTPS endpoint.
+    $suffix = if ($Failure) { '/fail' } else { '' }
     $request = @{
-      Uri = "https://hc-ping.com/$checkId"
+      Uri = "https://hc-ping.com/$checkId$suffix"
       Method = 'Get'
       TimeoutSec = 10
       MaximumRedirection = 0
@@ -116,6 +123,7 @@ function Send-VerifiedBackupHeartbeat {
     if ($reply.StatusCode -ne 200 -or ([string]$reply.Content).Trim() -cne 'OK') { throw 'Check not acknowledged' }
     return $true
   } catch {
+    if ($Failure) { throw 'External backup failure signal was not acknowledged.' }
     throw 'External backup success signal was not acknowledged.'
   } finally {
     if ($secret -is [Security.SecureString]) { $secret.Dispose() }

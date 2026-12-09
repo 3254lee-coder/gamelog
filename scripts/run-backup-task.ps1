@@ -37,7 +37,7 @@ try {
   $hasLock = $mutex.WaitOne(0)
   if (-not $hasLock) {
     Write-Status 'SKIPPED another backup maintenance task owns the lock.'
-    if ($RetentionOnly) { exit 1 }
+    if ($RetentionOnly) { throw 'Retention could not acquire the maintenance lock.' }
     exit 0
   }
   $markerWarning = Get-BackupMarkerWarning -Path $lastRunPath -Now (Get-Date) -OverdueAfterHours $OverdueAfterHours
@@ -56,6 +56,13 @@ try {
     $retentionCode = $LASTEXITCODE
     foreach ($entry in $audit) { Write-Status "RETENTION $entry" }
     if ($retentionCode -ne 0) { throw 'Retention could not finish or a recovery point requires operator action.' }
+    try {
+      if (Send-BackupMonitorSignal -CredentialPath $HealthcheckCredentialPath) {
+        Write-Status 'External retention success signal acknowledged.'
+      }
+    } catch {
+      Write-Status 'WARNING external retention success signal was not acknowledged.'
+    }
     exit 0
   }
   if (-not (Test-Path -LiteralPath $CredentialPath -PathType Leaf)) { throw 'Encrypted credential file is missing.' }
@@ -102,6 +109,13 @@ try {
   if (-not $success) { throw 'Weekly snapshot failed after configured retries; inspect local attempt logs.' }
 } catch {
   Write-Status "ERROR category=$($_.Exception.GetType().Name)"
+  try {
+    if (Send-BackupMonitorSignal -CredentialPath $HealthcheckCredentialPath -Failure) {
+      Write-Status 'External job failure signal acknowledged.'
+    }
+  } catch {
+    Write-Status 'WARNING external job failure signal was not acknowledged.'
+  }
   exit 1
 } finally {
   Remove-Item Env:SUPABASE_URL,Env:SUPABASE_SERVICE_ROLE_KEY,Env:SUPABASE_DB_URL,Env:BACKUP_ROOT -ErrorAction SilentlyContinue
