@@ -9,7 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { withdrawalJournalBucket } from "../lib/withdrawal-journal.mjs";
-import { assertDatabaseLsnStable, canReuseStorageBytes, toBackupAuthUser } from "./ops-backup-data.mjs";
+import { assertDatabaseLsnStable, canReuseStorageBytes, publicCatalogTablesSql, toBackupAuthUser, verifyPublicArchiveTables } from "./ops-backup-data.mjs";
 
 const args = process.argv.slice(2);
 const value = (name) => {
@@ -188,7 +188,9 @@ try {
     return line.startsWith(";") || (/^\d+;\s+\d+\s+\d+\s+/.test(line) && !/^\d+;\s+\d+\s+\d+\s+(SCHEMA - public|COMMENT - SCHEMA public)\b/.test(line));
   });
   const publicListPath = path.join(snapshotDir, "public.list");
-  await writeFile(publicListPath, `${publicEntries.join("\n")}\n`, { mode: 0o600, flag: "wx" });
+  const restoreList = `${publicEntries.join("\n")}\n`;
+  const publicTables = verifyPublicArchiveTables(publicToc, restoreList);
+  await writeFile(publicListPath, restoreList, { mode: 0o600, flag: "wx" });
   files.push({ path: "public.list", bytes: (await stat(publicListPath)).size, sha256: await digestFile(publicListPath) });
   phase = "managed Auth and Storage hook inventory";
   const managedHooksPath = path.join(snapshotDir, "managed-hooks.dump");
@@ -361,7 +363,7 @@ try {
       return rows;
     };
     const [reviews, posts, comments, growth, tortoises, notifications, likes] = await Promise.all([
-      readAll("reviews", "user_id"),
+      publicTables.includes("reviews") ? readAll("reviews", "user_id") : [],
       readAll("tortoise_posts", "author_id,image_paths"),
       readAll("tortoise_comments", "author_id"),
       readAll("tortoise_growth_records", "user_id,photo_path,tortoise_id"),
@@ -379,10 +381,17 @@ try {
     await writeFile(storagePath, JSON.stringify({ buckets, objects: objectManifest }), { mode: 0o600, flag: "wx" });
     files.push({ path: "storage-manifest.json", bytes: (await stat(storagePath)).size, sha256: await digestFile(storagePath) });
   }
+  phase = "public catalog stability check";
+  const catalogArgs = [...lsnArgs.slice(0, -1), publicCatalogTablesSql];
+  const catalog = dockerTestClient
+    ? await runCapture("docker", ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", ...catalogArgs], dbEnv)
+    : await runCapture("psql", catalogArgs, dbEnv);
+  assert.deepEqual(JSON.parse(catalog).sort(), publicTables, "public table catalog changed after the dump");
   phase = "snapshot manifest finalization";
   const finishedAt = new Date().toISOString();
   const manifest = { format: "like-turtle-backup-v1", projectRef: ref, startedAt, finishedAt, databaseLsn: { beforeDump: databaseLsnBeforeDump, afterDump: databaseLsnAfterDump }, storageTransfer, consistency: "The public database dump uses a serializable-deferrable transaction snapshot. PostgreSQL WAL position is read immediately before and after the dump; any movement leaves the snapshot incomplete. Auth users, Storage object inventories and bucket settings are hashed before and after export; changed inventories leave the snapshot incomplete. Cross-service atomicity is not available, and application path references are checked against Storage objects before completion.", inventory: { authUsers: initialUsers.length, authSha256: initialAuthFingerprint, storageObjects: initialStorageInventory.length, storageSha256: initialStorageFingerprint, storageBuckets: buckets.length, bucketSettingsSha256: initialBucketFingerprint }, limitations: ["Auth passwords, identities, MFA factors, signing keys, sessions, and Auth settings are not included; restore generates temporary passwords and requires password reset.", "Supabase-managed database objects and project settings outside public/supabase_migrations plus selected Auth/Storage policies and project-owned triggers require separate managed-service setup."], files };
   if (baseline) manifest.schemaStage = "pre-001";
+  manifest.publicTables = publicTables;
   if (recoveryBucket) manifest.withdrawalRecovery = "storage-journal";
   await writeFile(path.join(snapshotDir, "manifest.json"), JSON.stringify(manifest, null, 2), { mode: 0o600, flag: "wx" });
   if (!isLoopback) assertWindowsBackupEncryption(snapshotDir, true);

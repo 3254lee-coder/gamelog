@@ -29,6 +29,7 @@ function setToml(section, key, value) {
 }
 
 setToml("auth.email", "enable_confirmations", "true");
+setToml("inbucket", "port", "55424");
 setToml("auth.email", "max_frequency", '"1s"');
 setToml("auth.email", "otp_length", "8");
 setToml("auth.email", "otp_expiry", otpOnly ? "60" : "2");

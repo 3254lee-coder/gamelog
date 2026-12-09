@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+
 // Minimize Auth metadata in portable snapshots to the profile fields used by
 // LIKE TURTLE. Authorization metadata is deliberately not restored.
 export function toBackupAuthUser(user) {
@@ -25,6 +27,31 @@ export function assertDatabaseLsnStable(startLsn, endLsn) {
     throw new Error("database WAL changed during dump; leave snapshot incomplete and retry");
   }
 }
+
+// pg_dump writes table definitions from the catalog visible in its dump snapshot.
+export function publicTablesFromArchiveList(list) {
+  const tables = list.split(/\r?\n/).flatMap((line) => {
+    const entry = /^\d+;\s+\d+\s+\d+\s+TABLE\s+public\s+(.+)\s+\S+\s*$/.exec(line);
+    return entry ? [entry[1].trim()] : [];
+  });
+  assert.ok(tables.length && tables.length === new Set(tables).size, "invalid public table inventory");
+  return tables.sort();
+}
+
+export function verifyPublicArchiveTables(archiveList, restoreList, manifestTables) {
+  const tables = publicTablesFromArchiveList(archiveList);
+  assert.deepEqual(publicTablesFromArchiveList(restoreList), tables, "restore list differs from dump catalog");
+  if (manifestTables !== undefined) {
+    assert.deepEqual(manifestTables, tables, "snapshot manifest differs from dump catalog");
+  }
+  return tables;
+}
+
+export const publicCatalogTablesSql = `select coalesce(json_agg(c.relname), '[]'::json)
+from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public' and c.relkind in ('r', 'p')
+  and not exists (select from pg_catalog.pg_depend d
+    where d.classid = 'pg_catalog.pg_class'::regclass and d.objid = c.oid and d.deptype = 'e')`;
 
 export function canReuseStorageBytes(previous, current) {
   const previousTag = previous?.etag;

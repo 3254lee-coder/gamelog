@@ -137,6 +137,17 @@ if grep -q ' TABLE DATA lt_signup admissions ' "$backup_dir/public.list"; then
   echo 'Temporary signup admission rows must not be restored from a backup' >&2
   exit 1
 fi
+# Keep the old wire format for the existing reviews-present restore.
+node -e 'const fs=require("node:fs"),a=require("node:assert/strict"),p=process.argv[1],m=JSON.parse(fs.readFileSync(p,"utf8"));a.ok(m.publicTables.includes("reviews"));delete m.publicTables;fs.writeFileSync(p,JSON.stringify(m));' "$backup_dir/manifest.json"
+
+mkdir "$workdir/ops-backup-without-reviews"
+[[ "$DB_URL" == *@127.0.0.1:54322/postgres || "$DB_URL" == *@localhost:54322/postgres ]]
+psql --dbname="$DB_URL" -X -v ON_ERROR_STOP=1 -c 'drop table public.reviews' -c "notify pgrst, 'reload schema'"
+SUPABASE_URL="$API_URL" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
+  BACKUP_ROOT="$workdir/ops-backup-without-reviews" LT_BACKUP_DOCKER_CLIENT=true \
+  node "$root/scripts/ops-backup.mjs" --execute --allow-loopback-test --project-ref abcdefghijklmnopqrst
+no_reviews_backup="$(find "$workdir/ops-backup-without-reviews" -mindepth 1 -maxdepth 1 -type d -name 'lt-backup-*' -print -quit)"
+node -e 'const fs=require("node:fs"),a=require("node:assert/strict"),m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));a.ok(Array.isArray(m.publicTables));a.ok(!m.publicTables.includes("reviews"));' "$no_reviews_backup/manifest.json"
 API_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" node "$root/tests/supabase/prepare-tombstone-snapshot.mjs" record
 export WITHDRAWAL_EXPECTED_REVISION="$(cat "$WITHDRAWAL_REPLAY_FIXTURE.revision")"
 docker run --rm --volume "$backup_dir:/backup" postgres:17 pg_restore --list /backup/public.dump >/dev/null
@@ -213,6 +224,21 @@ full_restore_workdir="$(mktemp -d)"
   supabase stop --no-backup >/dev/null
 )
 
+(
+  cd "$(mktemp -d)"
+  supabase init >/dev/null
+  supabase start -x studio,imgproxy,logflare,vector,edge-runtime,realtime,mailpit >/dev/null
+  trap 'supabase stop --no-backup >/dev/null' EXIT
+  set -a
+  source <(supabase status -o env)
+  set +a
+  [[ "$API_URL" == http://127.0.0.1:54321 || "$API_URL" == http://localhost:54321 ]]
+  SUPABASE_URL="$API_URL" SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SUPABASE_DB_URL="$DB_URL" \
+    WITHDRAWAL_TOMBSTONE_KEY="$WITHDRAWAL_TOMBSTONE_KEY" LT_RESTORE_DOCKER_CLIENT=true node "$root/scripts/ops-restore.mjs" --execute --allow-loopback-test --snapshot "$no_reviews_backup" --withdrawal-recovery-export "$WITHDRAWAL_REPLAY_FIXTURE.journal" --backup-root "$workdir/ops-backup-without-reviews"
+  [[ "$(psql --dbname="$DB_URL" -XAt -c "select to_regclass('public.reviews') is null")" == t ]]
+  echo "PASS: reviews-free snapshot restored and replayed without a reviews dependency"
+)
+
 # Use a separate, throwaway Auth project that captures messages locally; no external SMTP or mailbox is used.
 otp_workdir="$(mktemp -d)"
 (
@@ -240,7 +266,7 @@ otp_workdir="$(mktemp -d)"
     sleep 1
   done
   [[ "$auth_ready" == true ]]
-  API_URL="$API_URL" ANON_KEY="$ANON_KEY" MAILPIT_URL="http://127.0.0.1:54324" \
+  API_URL="$API_URL" ANON_KEY="$ANON_KEY" MAILPIT_URL="http://127.0.0.1:55424" \
     node "$root/tests/supabase/email-otp.mjs"
   node "$root/tests/supabase/signup-admission.mjs"
   supabase stop --no-backup >/dev/null

@@ -9,6 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createWithdrawalJournal, withdrawalJournalBucket } from "../lib/withdrawal-journal.mjs";
 import { processVerifiedWithdrawal } from "../lib/withdrawal-runner.mjs";
 import { assertLedgerOutsideRoot, assertLedgerOutsideSnapshot, assertWitnessIndependent, assertWitnessMatchesLedger, parseLedgerKey, readTombstoneLedger } from "../lib/withdrawal-tombstones.mjs";
+import { publicCatalogTablesSql, verifyPublicArchiveTables } from "./ops-backup-data.mjs";
 
 const args = process.argv.slice(2);
 const startedMs = Date.now();
@@ -158,14 +159,6 @@ assert.ifError(existingBuckets.error);
 fail(existingBuckets.data.length === 0, "restore target must not contain Storage buckets");
 
 const restoredPasswords = new Map();
-for (const bucket of storage.buckets) {
-  const result = await admin.storage.createBucket(bucket.name, {
-    public: bucket.public,
-    fileSizeLimit: bucket.file_size_limit ?? undefined,
-    allowedMimeTypes: bucket.allowed_mime_types ?? undefined,
-  });
-  assert.ifError(result.error);
-}
 const dbPassword = decodeURIComponent(db.password);
 const databaseName = decodeURIComponent(db.pathname.slice(1));
 const pgEnv = { ...process.env, PGPASSWORD: dbPassword, PGSSLMODE: "disable" };
@@ -228,6 +221,22 @@ const targetState = await runCapture(dockerClient ? "docker" : "psql", dockerCli
   ? ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", ...targetCountArgs]
   : targetCountArgs, pgEnv, "restore target catalog verification");
 fail(targetState === "0", "restore target must be a blank public schema without application or other user tables");
+const archivePath = path.join(snapshotDir, "public.dump");
+const archiveList = await runCapture(dockerClient ? "docker" : "pg_restore", dockerClient
+  ? ["run", "--rm", "--network", "none", "--volume", `${snapshotDir}:/backup:ro`, "postgres:17", "pg_restore", "--list", "/backup/public.dump"]
+  : ["--list", archivePath], pgEnv, "public archive catalog");
+const publicTables = verifyPublicArchiveTables(archiveList, verifiedFiles.get("public.list").toString("utf8"), manifest.publicTables);
+const hasReviews = publicTables.includes("reviews");
+fail(manifest.schemaStage !== "pre-001" || hasReviews, "pre-001 snapshots must include the original reviews table");
+
+for (const bucket of storage.buckets) {
+  const result = await admin.storage.createBucket(bucket.name, {
+    public: bucket.public,
+    fileSizeLimit: bucket.file_size_limit ?? undefined,
+    allowedMimeTypes: bucket.allowed_mime_types ?? undefined,
+  });
+  assert.ifError(result.error);
+}
 
 for (const user of users) {
   fail(Boolean(user.created_at && user.updated_at), "Auth snapshot lacks required timestamps");
@@ -293,7 +302,8 @@ for (const [key, object] of objectMap) {
   fail(digest(Buffer.from(await restoredObject.data.arrayBuffer())) === object.sha256, `restored Storage bytes differ: ${object.bucket}`);
 }
 
-const expectedTables = ["reviews", "tortoise_comments", "tortoise_growth_records", "tortoise_notifications", "tortoise_pinned_posts", "tortoise_post_likes", "tortoise_posts", "tortoises"];
+const expectedTables = ["tortoise_comments", "tortoise_growth_records", "tortoise_notifications", "tortoise_pinned_posts", "tortoise_post_likes", "tortoise_posts", "tortoises"];
+if (hasReviews) expectedTables.push("reviews");
 for (const table of expectedTables) {
   const result = await admin.from(table).select("*", { count: "exact", head: true });
   assert.ifError(result.error);
@@ -344,6 +354,8 @@ const runRestoreSql = (sql, label) => {
     ? ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", ...args]
     : args, pgEnv, label);
 };
+const restoredCatalog = await runRestoreSql(publicCatalogTablesSql, "restored public table catalog");
+assert.deepEqual(JSON.parse(restoredCatalog).sort(), publicTables, "restored public catalog differs from dump");
 if (manifest.schemaStage === "pre-001") {
   // This tool operates only on the blank loopback restore target. Upgrade the
   // recovered baseline before checking grants and replaying current deletions.
@@ -422,7 +434,9 @@ if (withdrawnUsers.length) {
     admin.from("tortoise_growth_records").select("id", { count: "exact", head: true }).in("user_id", [...withdrawnIds]),
     admin.from("tortoises").select("id", { count: "exact", head: true }).in("user_id", [...withdrawnIds]),
     admin.from("tortoise_post_likes").select("post_id", { count: "exact", head: true }).in("user_id", [...withdrawnIds]),
-    admin.from("reviews").select("id", { count: "exact", head: true }).in("user_id", [...withdrawnIds]),
+    ...(hasReviews
+      ? [admin.from("reviews").select("id", { count: "exact", head: true }).in("user_id", [...withdrawnIds])]
+      : []),
   ]);
   for (const result of privateData) { assert.ifError(result.error); fail(result.count === 0, "private or cascading member data survived withdrawal replay"); }
 }
