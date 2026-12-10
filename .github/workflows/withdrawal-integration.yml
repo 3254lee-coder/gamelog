@@ -10,6 +10,8 @@ on:
       - 'app/login/**'
       - 'app/admin/**'
       - 'app/layout.tsx'
+      - 'app/page.tsx'
+      - 'next.config.mjs'
       - 'app/privacy/**'
       - 'app/terms/**'
       - 'app/api/account/signup-admission/**'
