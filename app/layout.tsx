@@ -52,6 +52,10 @@ export const metadata: Metadata = {
     "설카타 육지거북",
   ],
 
+  icons: {
+    icon: { url: "/lt-favicon-v1.ico", type: "image/x-icon", sizes: "16x16 32x32 48x48" },
+  },
+
   verification: {
     google: "obvuDWQvvT_CjtlPoauYG-3e0I1M1x0InlZv6BB3azg",
     other: {

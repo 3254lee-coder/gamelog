@@ -1,6 +1,6 @@
 
 import Link from "next/link";
-import { Turtle } from "lucide-react";
+import Image from "next/image";
 import AuthStatus from "@/components/auth-status";
 
 const nav = [
@@ -29,7 +29,14 @@ export default function Header() {
           aria-label="거북이처럼 홈으로 이동"
         >
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#e4efdc] text-[#64866a] md:h-11 md:w-11">
-            <Turtle size={27} strokeWidth={1.8} />
+            <Image
+              src="/lt-turtle-symbol.png"
+              alt=""
+              width={256}
+              height={151}
+              className="h-auto w-[34px] md:w-[38px]"
+              unoptimized
+            />
           </div>
 
           <div className="min-w-0">
