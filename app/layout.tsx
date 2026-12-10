@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import Link from "next/link";
 import Header from "@/components/header";
 import MobileNav from "@/components/mobile-nav";
 import SiteAnalytics from "@/components/site-analytics";
+import SiteFooter from "@/components/site-footer";
 import "./globals.css";
 
 const siteUrl = "https://like-turtle.vercel.app";
@@ -113,57 +113,7 @@ export default function RootLayout({
 
         {children}
 
-        <footer className="mt-24 border-t border-[#e5ebdf] bg-[#fffefa] py-9 max-md:mb-20">
-          <div className="container-site flex flex-col items-center justify-between gap-4 text-center text-xs text-[#829482] sm:flex-row sm:text-left">
-            <div className="flex flex-col gap-1">
-              <span>
-                © 2026 LIKE TURTLE · 거북이처럼
-              </span>
-
-              <span>조금 느리면 어때</span>
-            </div>
-
-            <nav
-              aria-label="사이트 운영 정보"
-              className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:justify-end"
-            >
-              <Link
-                href="/privacy"
-                className="inline-flex min-h-10 items-center font-bold text-[#668b6c] transition hover:text-[#405a46] hover:underline"
-              >
-                개인정보처리방침
-              </Link>
-
-              <span
-                aria-hidden="true"
-                className="text-[#cbd8c7]"
-              >
-                |
-              </span>
-
-              <Link
-                href="/terms"
-                className="inline-flex min-h-10 items-center transition hover:text-[#405a46] hover:underline"
-              >
-                이용약관
-              </Link>
-
-              <span
-                aria-hidden="true"
-                className="text-[#cbd8c7]"
-              >
-                |
-              </span>
-
-              <a
-                href={withdrawalEmail}
-                className="inline-flex min-h-10 items-center font-semibold text-[#668b6c] transition hover:text-[#405a46] hover:underline"
-              >
-                회원 탈퇴 문의
-              </a>
-            </nav>
-          </div>
-        </footer>
+        <SiteFooter withdrawalEmail={withdrawalEmail} />
 
         <MobileNav />
 
