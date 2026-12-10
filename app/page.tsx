@@ -54,13 +54,40 @@ const categories = [
   },
 ];
 
+const homeTitle = "거북이처럼 (LIKE TURTLE) - 거북이 전문 커뮤니티";
+const homeDescription =
+  "거북이처럼 (LIKE TURTLE)은 육지거북과 수생거북 사육 정보를 함께 나누는 커뮤니티입니다. 종별 가이드를 읽고 거북이의 성장일기를 남겨 보세요.";
+
+const website = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "거북이처럼",
+  alternateName: ["LIKE TURTLE", "라이크터틀"],
+  url: "https://liketurtle.co.kr/",
+};
+
 export const metadata: Metadata = {
+  title: { absolute: homeTitle },
+  description: homeDescription,
   alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    locale: "ko_KR",
+    siteName: "거북이처럼 | LIKE TURTLE",
+    title: homeTitle,
+    description: homeDescription,
+    url: "/",
+    images: [{ url: "/tortoise-hero.png", width: 1645, height: 386, alt: "거북이처럼 - 조금 느리면 어때" }],
+  },
 };
 
 export default function HomePage() {
   return (
     <main className="container-site min-h-screen min-w-0 pb-28 pt-4 text-[#405a46] sm:pt-8 md:pb-24">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(website).replace(/</g, "\\u003c") }}
+      />
       {/* 기존 메인 배너 */}
       <section className="overflow-hidden rounded-[20px] bg-[#edf4e7] shadow-sm sm:rounded-[28px]">
         <Image
@@ -244,7 +271,7 @@ export default function HomePage() {
 
               <br className="hidden sm:block" />
 
-              「거북이처럼」은 모든 거북이와 사육자를 위한
+              「거북이처럼 (LIKE TURTLE)」은 모든 거북이와 사육자를 위한
               따뜻한 커뮤니티를 꿈꿉니다.
             </p>
           </div>

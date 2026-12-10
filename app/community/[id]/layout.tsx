@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = "거북이처럼 커뮤니티에서 이야기를 읽고 의견을 나누세요.";
   return {
     title, description, alternates: { canonical: path },
-    openGraph: { type: "article", locale: "ko_KR", siteName: "LIKE TURTLE", title, description, url: path, images: ["/tortoise-hero.png"] },
+    openGraph: { type: "article", locale: "ko_KR", siteName: "거북이처럼 | LIKE TURTLE", title, description, url: path, images: ["/tortoise-hero.png"] },
     twitter: { card: "summary_large_image", title, description, images: ["/tortoise-hero.png"] },
   };
 }

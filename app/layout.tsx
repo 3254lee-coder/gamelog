@@ -65,7 +65,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "ko_KR",
     url: siteUrl,
-    siteName: "LIKE TURTLE",
+    siteName,
     title: siteName,
     description: siteDescription,
     images: [
