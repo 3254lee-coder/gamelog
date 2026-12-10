@@ -250,9 +250,13 @@ export default function HomePage() {
       <section className="mt-11 rounded-[22px] border border-[#e5ecdf] bg-[#f8faf5] px-5 py-7 sm:mt-16 sm:rounded-[28px] sm:px-7 sm:py-11 md:px-12">
         <div className="flex flex-col items-start gap-4 sm:gap-6 md:flex-row md:items-center">
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#e5efdf] text-[#739578] sm:h-20 sm:w-20 sm:rounded-[24px]">
-            <Turtle
-              size={35}
-              strokeWidth={1.5}
+            <Image
+              src="/lt-turtle-symbol.png"
+              alt=""
+              width={256}
+              height={151}
+              className="h-auto w-12 sm:w-[68px]"
+              unoptimized
             />
           </div>
 
