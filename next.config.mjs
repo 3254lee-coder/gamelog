@@ -2,7 +2,7 @@ const canonicalOrigin = "https://liketurtle.co.kr";
 const publicPaths = ["/", "/guide", "/species", "/community", "/privacy", "/terms"];
 const postPath = "/community/:id([a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})";
 
-export default {
+const nextConfig = {
   async redirects() {
     if (process.env.VERCEL_ENV !== "production") return [];
 
@@ -18,3 +18,5 @@ export default {
     ];
   },
 };
+
+export default nextConfig;
