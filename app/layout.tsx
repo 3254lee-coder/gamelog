@@ -8,7 +8,7 @@ import SiteAnalytics from "@/components/site-analytics";
 import { PUBLIC_CONTACT_EMAIL } from "@/lib/signup-policy";
 import "./globals.css";
 
-const siteUrl = "https://like-turtle.vercel.app";
+const siteUrl = "https://liketurtle.co.kr";
 
 const siteName = "거북이처럼 | LIKE TURTLE";
 

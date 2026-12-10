@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 
 import Link from "next/link";
 import {
@@ -143,6 +144,11 @@ const sections = [
     ],
   },
 ];
+
+export const metadata: Metadata = {
+  title: "이용약관",
+  alternates: { canonical: "/terms" },
+};
 
 export default function TermsPage() {
   const mailto =

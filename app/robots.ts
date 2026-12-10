@@ -15,6 +15,6 @@ export default function robots(): MetadataRoute.Robots {
       ],
     },
 
-    sitemap: "https://like-turtle.vercel.app/sitemap.xml",
+    sitemap: "https://liketurtle.co.kr/sitemap.xml",
   };
 }
