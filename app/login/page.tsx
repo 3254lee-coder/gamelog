@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import {authMessage} from "@/lib/auth-message";
 import { authRedirectUrl } from "@/lib/auth-redirect.mjs";
-import { PUBLIC_CONTACT_EMAIL, SIGNUP_POLICY_VERSION } from "@/lib/signup-policy";
+import { SIGNUP_POLICY_VERSION } from "@/lib/signup-policy";
 import { getSupabase } from "@/lib/supabase";
 
 type Mode = "login" | "signup";
