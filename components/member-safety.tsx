@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { PUBLIC_CONTACT_EMAIL } from "@/lib/signup-policy";
 
 const enabled = process.env.NEXT_PUBLIC_MEMBER_SAFETY === "true";
 const Context = createContext({
@@ -123,74 +124,19 @@ export function SafetyActions({
     </div>
   );
 }
+const withdrawalMailto =
+  `mailto:${PUBLIC_CONTACT_EMAIL}?subject=` +
+  encodeURIComponent("LIKE TURTLE 회원 탈퇴 문의") +
+  "&body=" +
+  encodeURIComponent(
+    "안녕하세요.\\nLIKE TURTLE 회원 탈퇴를 문의합니다.\\n\\n가입 이메일: \\n문의 내용: \\n\\n※ 비밀번호는 입력하지 마세요.",
+  );
+
 export function AccountSafety() {
   const { userId, blocked, reload } = useSafety();
-  const [busy, setBusy] = useState(false),
-    [msg, setMsg] = useState(""),
-    [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
   if (!enabled || !userId) return null;
-  async function withdraw() {
-    const db = getSupabase();
-    if (
-      !db ||
-      !password ||
-      busy
-    )
-      return;
-    setBusy(true);
-    try {
-      const { data } = await db.auth.getUser();
-      if (!data.user?.email || data.user.id !== userId) {
-        setMsg("다시 로그인해 주세요.");
-        return;
-      }
-      const auth = await db.auth.signInWithPassword({
-        email: data.user.email,
-        password,
-      });
-      if (auth.error || auth.data.user?.id !== userId) {
-        setMsg("비밀번호를 확인해 주세요.");
-        return;
-      }
-      if (!window.confirm(
-        "본인 확인이 완료되었습니다. 계정, 작성한 원문과 사진, 성장 기록 및 연결된 리뷰를 삭제합니다. 이 작업은 되돌릴 수 없습니다. 내 게시글에 달린 다른 회원의 댓글·답글과 내 댓글 아래의 답글도 삭제됩니다. 탈퇴하시겠습니까?",
-      )) return;
-      if (!auth.data.session) return;
-      let complete = false;
-      let accepted = false;
-      try {
-        const response = await fetch("/api/account/withdrawal", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${auth.data.session.access_token}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ member: userId }),
-        });
-        const result = await response.json().catch(() => null);
-        complete = response.ok && result?.status === "complete";
-        accepted = complete || result?.status === "queued" || result?.status === "pending-review";
-      } catch {
-        // A disconnect can occur after admission; confirm the durable row below.
-      }
-      if (!accepted) {
-        const pending = await db.from("lt_withdrawals").select("requested_at").maybeSingle();
-        accepted = Boolean(pending.data?.requested_at);
-      }
-      if (!accepted) {
-        setMsg("탈퇴 요청의 접수 여부를 확인하지 못했습니다. 다시 확인해 주세요.");
-        return;
-      }
-      await db.auth.signOut({ scope: "local" });
-      try {
-        window.sessionStorage.setItem("like-turtle:withdrawal-result", complete ? "complete" : "pending");
-      } catch {
-        // The login page can still show general withdrawal guidance.
-      }
-      window.location.assign(complete ? "/login?withdrawal=complete" : "/login?withdrawal=pending");
-      return;
-    } finally {
-      setPassword("");
-      setBusy(false);
-    }
-  }
   return (
     <section className="my-6 rounded-2xl bg-white p-5">
       <h2>계정 관리</h2>
@@ -218,22 +164,15 @@ export function AccountSafety() {
           회원 {id.slice(0, 8)} 차단 해제
         </button>
       ))}
-      <label className="block">
-        탈퇴 요청 본인 확인
-        <input
-          className="m-2 border"
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </label>
-      <button disabled={busy || !password} onClick={withdraw}>
-        탈퇴 요청
-      </button>
+      <a
+        className="inline-flex min-h-11 items-center rounded-xl border border-[#dce7d8] px-4 py-2 text-sm font-bold text-[#405a46]"
+        href={withdrawalMailto}
+      >
+        회원 탈퇴 신청 이메일 작성
+      </a>
       <p className="mt-2 text-sm leading-6">
-        본인 확인 후 관리자 승인 없이 접수됩니다. 접수하면 계정 활동이 제한되고 이 기기에서 로그아웃됩니다.
-        삭제는 매일 오전 3시대(한국시간)에 순차 처리하며, 지연되면 다음 일정에서 다시 처리합니다.
+        등록한 이메일 주소에서 탈퇴 의사와 본인 확인을 요청해 주세요. 운영자가 확인 후 기존 안전 삭제 절차로 처리합니다.
+        이메일에 비밀번호를 포함하지 마세요.
       </p>
       <p role="status">{msg}</p>
     </section>
