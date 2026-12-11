@@ -15,20 +15,18 @@ import {
 } from "lucide-react";
 import {authMessage} from "@/lib/auth-message";
 import { authRedirectUrl } from "@/lib/auth-redirect.mjs";
-import { guardianInquiry, PUBLIC_CONTACT_EMAIL, SIGNUP_CODE_PATTERN, SIGNUP_POLICY_VERSION } from "@/lib/signup-policy";
+import { PUBLIC_CONTACT_EMAIL, SIGNUP_POLICY_VERSION } from "@/lib/signup-policy";
 import { getSupabase } from "@/lib/supabase";
 
 type Mode = "login" | "signup";
 
-type AgeBand = "" | "under14" | "14to18" | "adult";
 const PASSWORD_RESET_EMAIL_KEY = "like-turtle:password-reset-email";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [nickname, setNickname] = useState("");
-  const [ageBand, setAgeBand] = useState<AgeBand>("");
-  const [guardianCode, setGuardianCode] = useState("");
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [mode, setMode] = useState<Mode>("login");
   const [showSignupOtp, setShowSignupOtp] = useState(false);
   const [signupOtp, setSignupOtp] = useState("");
@@ -80,7 +78,6 @@ export default function LoginPage() {
 
   const router = useRouter();
   const isLogin = mode === "login";
-  const isMinor = ageBand === "under14" || ageBand === "14to18";
   const allAgreed = termsAgreed && privacyRead;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -110,8 +107,8 @@ export default function LoginPage() {
       setMessage("이용약관에 동의하고 개인정보 처리 안내를 확인해 주세요.");
       return;
     }
-    if (!isLogin && !showSignupOtp && (!ageBand || (isMinor && !guardianCode.trim()))) {
-      setMessage("가입 연령대를 확인해 주세요. 미성년자는 확인받은 가입 승인 코드가 필요해요.");
+    if (!isLogin && !showSignupOtp && !ageConfirmed) {
+      setMessage("만 14세 이상인지 확인해 주세요.");
       return;
     }
 
@@ -136,19 +133,16 @@ export default function LoginPage() {
           setMessage("이메일 인증이 완료되었습니다. 로그인해 주세요.");
         }
       } else if (mode === "signup") {
-        let admission = guardianCode.trim().toLowerCase();
-        if (ageBand === "adult") {
-          const response = await fetch("/api/account/signup-admission", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: cleanEmail, ageBand, termsAgreed, privacyRead }),
-          });
-          if (!response.ok) {
-            setMessage("지금은 가입을 시작할 수 없어요. 잠시 뒤 다시 시도해 주세요.");
-            return;
-          }
-          ({ admission } = await response.json());
+        const response = await fetch("/api/account/signup-admission", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: cleanEmail, ageConfirmed, termsAgreed, privacyRead }),
+        });
+        if (!response.ok) {
+          setMessage("가입 연령 확인이 완료되지 않았거나 가입을 시작할 수 없어요.");
+          return;
         }
+        const { admission } = await response.json();
         const { data, error } = await db.auth.signUp({
           email: cleanEmail,
           password,
@@ -161,7 +155,7 @@ export default function LoginPage() {
               privacy_read: true,
               terms_version: SIGNUP_POLICY_VERSION,
               privacy_version: SIGNUP_POLICY_VERSION,
-              signup_age_band: ageBand,
+              signup_age_band: "adult",
               signup_admission: admission,
               policy_acknowledged_at: new Date().toISOString(),
             },
@@ -169,12 +163,10 @@ export default function LoginPage() {
         });
 
         if (error?.message === "Signup approval is missing, invalid or expired.") {
-          setMessage("가입 승인 코드가 맞지 않거나 만료됐어요. 이메일 주소와 코드를 다시 확인해 주세요.");
+          setMessage("가입 연령 확인이 완료되지 않았거나 만료됐어요. 다시 시도해 주세요.");
           return;
         }
         if (error) throw error;
-        setGuardianCode("");
-
         if (data.session) {
           router.push("/my");
           router.refresh();
@@ -282,8 +274,7 @@ export default function LoginPage() {
     setMessage("");
     setTermsAgreed(false);
     setPrivacyRead(false);
-    setAgeBand("");
-    setGuardianCode("");
+    setAgeConfirmed(false);
   }
 
   return (
@@ -355,36 +346,21 @@ export default function LoginPage() {
           ) : <>
           <div className="space-y-5">
             {!isLogin && (
-              <div className="space-y-3">
-                <label className="block text-sm font-bold">
-                  가입 연령대
-                  <select required value={ageBand} disabled={busy} onChange={(event) => {
-                    setAgeBand(event.target.value as AgeBand);
-                    setGuardianCode("");
-                  }} className="mt-2 min-h-12 w-full rounded-xl border border-[#dce7d8] bg-[#f8faf6] px-4 text-sm">
-                    <option value="">연령대를 선택해 주세요</option>
-                    <option value="under14">만 14세 미만</option>
-                    <option value="14to18">만 14~18세</option>
-                    <option value="adult">만 19세 이상</option>
-                  </select>
-                </label>
-                {isMinor && (
-                  <div className="space-y-3 rounded-xl bg-[#f5f9f2] p-4 text-sm leading-6">
-                    {ageBand === "under14" ? (
-                      <p>가입하려면 부모님이나 보호자와 함께 진행해 주세요. 가입 약속과 내 정보 사용에 보호자의 확인이 필요해요. 먼저 어른에게 아래 이메일을 보여 주세요.</p>
-                    ) : (
-                      <p>가입하려면 법정대리인의 가입 계약 동의가 필요합니다. 운영자가 확인 후 알려 드리는 가입 승인 코드로 진행해 주세요.</p>
-                    )}
-                    <a className="break-all font-bold underline" href={guardianInquiry(ageBand)}>{PUBLIC_CONTACT_EMAIL}</a>
-                    <label className="block font-bold">
-                      가입 승인 코드
-                      <input required value={guardianCode} onChange={(event) => setGuardianCode(event.target.value)}
-                        pattern={SIGNUP_CODE_PATTERN} maxLength={36} autoComplete="off" spellCheck={false} disabled={busy}
-                        className="mt-2 min-h-12 w-full rounded-xl border border-[#dce7d8] bg-white px-3 font-mono text-sm" />
-                    </label>
-                  </div>
-                )}
-              </div>
+              <label className="flex items-start gap-3 rounded-xl bg-[#f5f9f2] p-4 text-sm leading-6">
+                <input
+                  type="checkbox"
+                  required
+                  checked={ageConfirmed}
+                  onChange={(event) => setAgeConfirmed(event.target.checked)}
+                  disabled={busy}
+                  className="mt-1 h-4 w-4 accent-[#668b6c]"
+                />
+                <span>
+                  <strong>만 14세 이상입니다.</strong>
+                  <br />
+                  생년월일, 신분증 및 보호자 정보는 입력받지 않습니다.
+                </span>
+              </label>
             )}
             {!isLogin && (
               <label className="block">
