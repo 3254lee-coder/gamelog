@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
-  if (body?.ageBand !== "adult" || body.termsAgreed !== true || body.privacyRead !== true ||
+  if (body?.ageConfirmed !== true || body.termsAgreed !== true || body.privacyRead !== true ||
       typeof body.email !== "string" || body.email.length > 254) {
     return Response.json({ status: "invalid" }, { status: 400 });
   }
