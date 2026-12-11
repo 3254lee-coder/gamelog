@@ -135,7 +135,7 @@ try {
   const ageBand = page.getByLabel("가입 연령대");
   await ageBand.selectOption("under14");
   await page.getByText("가입하려면 부모님이나 보호자와 함께 진행해 주세요.", { exact: false }).waitFor();
-  assert.match(await page.getByRole("link", { name: "3254lee@naver.com" }).getAttribute("href"), /^mailto:3254lee@naver\.com\?/);
+  assert.match(await page.locator("form").getByRole("link", { name: "3254lee@naver.com" }).getAttribute("href"), /^mailto:3254lee@naver\.com\?/);
   assert.equal(await page.getByLabel("가입 승인 코드").getAttribute("required"), "");
   await ageBand.selectOption("14to18");
   await page.getByText("법정대리인의 가입 계약 동의가 필요합니다.", { exact: false }).waitFor();
