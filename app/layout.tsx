@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { SafetyProvider } from "@/components/member-safety";
 import Header from "@/components/header";
 import MobileNav from "@/components/mobile-nav";
-import SiteAnalytics from "@/components/site-analytics";
 import SiteFooter from "@/components/site-footer";
 import { PUBLIC_CONTACT_EMAIL } from "@/lib/signup-policy";
 import "./globals.css";
@@ -116,7 +115,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <MobileNav />
         </SafetyProvider>
 
-        <SiteAnalytics />
       </body>
     </html>
   );
