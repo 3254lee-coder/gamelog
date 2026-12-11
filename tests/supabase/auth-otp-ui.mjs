@@ -39,7 +39,7 @@ let verifiedRecoveryLink = false;
 try {
   await page.route("**/api/account/signup-admission", async (route) => {
     assert.deepEqual(route.request().postDataJSON(), {
-      email, ageBand: "adult", termsAgreed: true, privacyRead: true,
+      email, ageConfirmed: true, termsAgreed: true, privacyRead: true,
     });
     await route.fulfill({ json: { admission: "77777777-7777-4777-8777-777777777777" } });
   });
@@ -132,16 +132,11 @@ try {
   await page.evaluate(() => localStorage.clear());
   await page.goto(`${base}/login`);
   await page.getByRole("button", { name: "회원가입하기" }).click();
-  const ageBand = page.getByLabel("가입 연령대");
-  await ageBand.selectOption("under14");
-  await page.getByText("가입하려면 부모님이나 보호자와 함께 진행해 주세요.", { exact: false }).waitFor();
-  assert.match(await page.locator("form").getByRole("link", { name: "3254lee@naver.com" }).getAttribute("href"), /^mailto:3254lee@naver\.com\?/);
-  assert.equal(await page.getByLabel("가입 승인 코드").getAttribute("required"), "");
-  await ageBand.selectOption("14to18");
-  await page.getByText("법정대리인의 가입 계약 동의가 필요합니다.", { exact: false }).waitFor();
+  const ageConfirmed = page.getByLabel("만 14세 이상입니다.");
+  assert.equal(await ageConfirmed.getAttribute("required"), "");
+  assert.equal(await page.getByLabel("가입 연령대").count(), 0,
+    "signup must use the approved 14+ self-attestation, not collect an age band");
   assert.equal(signupRequests, 0);
-  await ageBand.selectOption("adult");
-  assert.equal(await page.getByLabel("가입 승인 코드").count(), 0);
   await page.getByPlaceholder("2~20자 닉네임").fill("인증화면검증");
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill("SignupPassword-Ui-123!");
