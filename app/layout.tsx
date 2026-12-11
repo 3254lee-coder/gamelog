@@ -6,7 +6,7 @@ import SiteAnalytics from "@/components/site-analytics";
 import SiteFooter from "@/components/site-footer";
 import "./globals.css";
 
-const siteUrl = "https://like-turtle.vercel.app";
+const siteUrl = "https://liketurtle.co.kr";
 
 const siteName = "거북이처럼 | LIKE TURTLE";
 
@@ -23,6 +23,8 @@ const withdrawalEmail =
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
+
+  alternates: { canonical: "/" },
 
   applicationName: "LIKE TURTLE",
 
