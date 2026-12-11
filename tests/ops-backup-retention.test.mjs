@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { assertDatabaseLsnStable, canReuseStorageBytes, toBackupAuthUser } from "../scripts/ops-backup-data.mjs";
+import { inspectDatabaseLsnRange, canReuseStorageBytes, toBackupAuthUser } from "../scripts/ops-backup-data.mjs";
 
 const script = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../scripts/ops-backup-retention.mjs");
 const minimalUser = toBackupAuthUser({
@@ -25,9 +25,14 @@ assert.equal(Object.hasOwn(minimalUser, "app_metadata"), false);
 assert.equal(Object.hasOwn(minimalUser.user_metadata, "address"), false);
 assert.equal(Object.hasOwn(minimalUser.user_metadata, "birthdate"), false);
 assert.equal(Object.hasOwn(minimalUser.user_metadata, "access_level"), false);
-assert.doesNotThrow(() => assertDatabaseLsnStable("0/1234", "0/1234"));
-assert.throws(() => assertDatabaseLsnStable("0/1234", "0/1235"), /leave snapshot incomplete/);
-assert.throws(() => assertDatabaseLsnStable("0/1234", ""), /leave snapshot incomplete/);
+assert.deepEqual(inspectDatabaseLsnRange("0/1234", "0/1234"), {
+  beforeDump: "0/1234", afterDump: "0/1234", advancedDuringDump: false,
+});
+assert.deepEqual(inspectDatabaseLsnRange("0/1234", "0/1235"), {
+  beforeDump: "0/1234", afterDump: "0/1235", advancedDuringDump: true,
+}, "concurrent WAL writes are diagnostic; pg_dump's serializable snapshot remains the consistency boundary");
+assert.throws(() => inspectDatabaseLsnRange("0/1235", "0/1234"), /moved backwards/);
+assert.throws(() => inspectDatabaseLsnRange("0/1234", ""), /could not be verified/);
 const previousObject = { id: "synthetic-object", updatedAt: "2026-11-30T00:00:00Z", reportedSize: 3, bytes: 3,
   etag: '"synthetic-etag-1"', contentType: "image/png", cacheControl: "3600" };
 const currentObject = { id: previousObject.id, updated_at: previousObject.updatedAt,

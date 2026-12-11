@@ -22,10 +22,16 @@ export function toBackupAuthUser(user) {
   };
 }
 
-export function assertDatabaseLsnStable(startLsn, endLsn) {
-  if (!startLsn || !endLsn || startLsn !== endLsn) {
-    throw new Error("database WAL changed during dump; leave snapshot incomplete and retry");
-  }
+export function inspectDatabaseLsnRange(startLsn, endLsn) {
+  const parseLsn = (value) => {
+    const match = /^([0-9A-F]{1,8})\/([0-9A-F]{1,8})$/i.exec(value ?? "");
+    assert.ok(match, "database WAL position could not be verified");
+    return (BigInt(`0x${match[1]}`) << 32n) + BigInt(`0x${match[2]}`);
+  };
+  const start = parseLsn(startLsn);
+  const end = parseLsn(endLsn);
+  assert.ok(end >= start, "database WAL position moved backwards during dump");
+  return { beforeDump: startLsn, afterDump: endLsn, advancedDuringDump: end > start };
 }
 
 // pg_dump writes table definitions from the catalog visible in its dump snapshot.

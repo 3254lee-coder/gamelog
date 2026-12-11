@@ -9,7 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { withdrawalJournalBucket } from "../lib/withdrawal-journal.mjs";
-import { assertDatabaseLsnStable, canReuseStorageBytes, publicCatalogTablesSql, toBackupAuthUser, verifyPublicArchiveTables } from "./ops-backup-data.mjs";
+import { canReuseStorageBytes, inspectDatabaseLsnRange, publicCatalogTablesSql, toBackupAuthUser, verifyPublicArchiveTables } from "./ops-backup-data.mjs";
 
 const args = process.argv.slice(2);
 const value = (name) => {
@@ -166,9 +166,12 @@ try {
   } else {
     await run("pg_dump", [...dumpRoleArgs, ...dumpArgs], dbEnv);
   }
-  phase = "post-dump WAL consistency check";
+  phase = "post-dump WAL diagnostic check";
   const databaseLsnAfterDump = await readDatabaseLsn();
-  assertDatabaseLsnStable(databaseLsnBeforeDump, databaseLsnAfterDump);
+  const databaseLsn = inspectDatabaseLsnRange(databaseLsnBeforeDump, databaseLsnAfterDump);
+  if (databaseLsn.advancedDuringDump) {
+    console.warn("WAL advanced during the serializable-deferrable database snapshot; archive consistency is verified from the snapshot and restore checks.");
+  }
   const dockerPrefix = ["run", "--rm", "--network", "host", "--volume", `${snapshotDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17"];
   const files = [{ path: "public.dump", bytes: (await stat(dumpPath)).size, sha256: await digestFile(dumpPath) }];
   const publicToc = dockerTestClient
@@ -389,7 +392,7 @@ try {
   assert.deepEqual(JSON.parse(catalog).sort(), publicTables, "public table catalog changed after the dump");
   phase = "snapshot manifest finalization";
   const finishedAt = new Date().toISOString();
-  const manifest = { format: "like-turtle-backup-v1", projectRef: ref, startedAt, finishedAt, databaseLsn: { beforeDump: databaseLsnBeforeDump, afterDump: databaseLsnAfterDump }, storageTransfer, consistency: "The public database dump uses a serializable-deferrable transaction snapshot. PostgreSQL WAL position is read immediately before and after the dump; any movement leaves the snapshot incomplete. Auth users, Storage object inventories and bucket settings are hashed before and after export; changed inventories leave the snapshot incomplete. Cross-service atomicity is not available, and application path references are checked against Storage objects before completion.", inventory: { authUsers: initialUsers.length, authSha256: initialAuthFingerprint, storageObjects: initialStorageInventory.length, storageSha256: initialStorageFingerprint, storageBuckets: buckets.length, bucketSettingsSha256: initialBucketFingerprint }, limitations: ["Auth passwords, identities, MFA factors, signing keys, sessions, and Auth settings are not included; restore generates temporary passwords and requires password reset.", "Supabase-managed database objects and project settings outside public/supabase_migrations plus selected Auth/Storage policies and project-owned triggers require separate managed-service setup."], files };
+  const manifest = { format: "like-turtle-backup-v1", projectRef: ref, startedAt, finishedAt, databaseLsn, storageTransfer, consistency: "The public database dump uses PostgreSQL pg_dump's serializable-deferrable transaction snapshot; concurrent WAL activity is recorded diagnostically and does not invalidate that snapshot. The archive inventory and all snapshot files are SHA-256 verified. CI restores the archive into isolated targets and verifies rows, policies, grants, functions and relationships. Auth users, Storage object inventories and bucket settings are hashed before and after export; changed cross-service inventories leave the snapshot incomplete. Cross-service atomicity is not available, and application path references are checked against Storage objects before completion.", inventory: { authUsers: initialUsers.length, authSha256: initialAuthFingerprint, storageObjects: initialStorageInventory.length, storageSha256: initialStorageFingerprint, storageBuckets: buckets.length, bucketSettingsSha256: initialBucketFingerprint }, limitations: ["Auth passwords, identities, MFA factors, signing keys, sessions, and Auth settings are not included; restore generates temporary passwords and requires password reset.", "Supabase-managed database objects and project settings outside public/supabase_migrations plus selected Auth/Storage policies and project-owned triggers require separate managed-service setup."], files };
   if (baseline) manifest.schemaStage = "pre-001";
   manifest.publicTables = publicTables;
   if (recoveryBucket) manifest.withdrawalRecovery = "storage-journal";
