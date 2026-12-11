@@ -3,6 +3,15 @@ import Link from "next/link";
 export const metadata = {
   title: "이용약관 | 거북이처럼 (LIKE TURTLE)",
   description: "거북이처럼 서비스 이용약관",
+  alternates: { canonical: "https://liketurtle.co.kr/terms" },
+  openGraph: {
+    title: "이용약관 | 거북이처럼 (LIKE TURTLE)",
+    description: "거북이처럼 서비스 이용약관",
+    url: "https://liketurtle.co.kr/terms",
+    siteName: "LIKE TURTLE",
+    locale: "ko_KR",
+    type: "website",
+  },
 };
 
 const sections = [
