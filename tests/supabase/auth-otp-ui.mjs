@@ -140,6 +140,7 @@ try {
   await page.getByPlaceholder("2~20자 닉네임").fill("인증화면검증");
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill("SignupPassword-Ui-123!");
+  await ageConfirmed.check();
   await page.getByText("전체 확인 및 동의").click();
   await page.locator('button[type="submit"]').click();
   const signupOtp = page.locator('input[autocomplete="one-time-code"]');
