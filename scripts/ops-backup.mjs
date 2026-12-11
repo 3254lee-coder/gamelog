@@ -1,160 +1,409 @@
-YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éí×M´á:-jZ.¶›­–)Ş³R2÷W7"ö&–âöVçbæöFPĞ¢òò&VBÖöæÇ’7W&6R6æ6†÷BW‡÷'FW"â&öGV7F–öâÖöFR&WV—&W2W‡Æ–6—B&ö¦V7@Ğ¢òò6öæf—&ÖF–öâæBfW&–f–VBVæ7'—FVBv–æF÷w2F—&V7F÷'’â4’Ö’÷B–çFòÆö÷&6²öæÇ’àĞ¦–×÷'B76W'Bg&öÒ&æöFS¦76W'B÷7G&–7B#°Ğ¦–×÷'B²7&VFT†6‚Òg&öÒ&æöFS¦7'—Fò#°Ğ¦–×÷'B²7vâÂ7vå7–æ2Òg&öÒ&æöFS¦6†–ÆE÷&ö6W72#°Ğ¦–×÷'B²6öç7FçG22g46öç7FçG2Â6÷”f–ÆRÂÇ7FBÂÖ¶F—"Â&VDf–ÆRÂ&VFF—"Â7FBÂw&—FTf–ÆRÒg&öÒ&æöFS¦g2÷&öÖ—6W2#°Ğ¦–×÷'BF‚g&öÒ&æöFS§F‚#°Ğ¦–×÷'B²f–ÆUU$ÅFõF‚Òg&öÒ&æöFS§W&Â#°Ğ¦–×÷'B²7&VFT6Æ–VçBÒg&öÒ$7W&6R÷7W&6RÖ§2#°Ğ¦–×÷'B²v—F†G&vÄ¦÷W&æÄ'V6¶WBÒg&öÒ"ââöÆ–"÷v—F†G&vÂÖ¦÷W&æÂæÖ§2#°Ğ¦–×÷'B²6å&WW6U7F÷&vT'—FW2Â–ç7V7DFF&6TÇ6å&ævRÂV&Æ–46FÆöuF&ÆW57ÂÂFô&6·WWF…W6W"ÂfW&–g•V&Æ–4&6†—fUF&ÆW2Òg&öÒ"âö÷2Ö&6·WÖFFæÖ§2#°Ğ Ğ¦6öç7B&w2Ò&ö6W72æ&wbç6Æ–6Rƒ"“°Ğ¦6öç7BfÇVRÒ†æÖR’Óâ°Ğ¢6öç7B’Ò&w2æ–æFW„öb†æÖR“°Ğ¢&WGW&â’ÂòVæFVf–æVB¢&w5¶’²Ó°Ğ§Ó°Ğ¦6öç7B†2Ò†æÖR’Óâ&w2æ–æ6ÇVFW2†æÖR“°Ğ¦6öç7B&VbÒfÇVR‚"Ò×&ö¦V7B×&Vb"“°Ğ¦6öç7B6öæf—&ÖVE&VbÒfÇVR‚"ÒÖ6öæf—&Ò×&ö¦V7B×&Vb"“°Ğ¦6öç7B&ö÷BÒ&ö6W72æVçbä$4µUõ$ôõC°Ğ¦6öç7B•W&ÂÒ&ö6W72æVçbå5U$4UõU$Ã°Ğ¦6öç7B6W'f–6T¶W’Ò&ö6W72æVçbå5U$4Uõ4U%d”4Uõ$ôÄUô´U“°Ğ¦6öç7BFF&6UW&ÂÒ&ö6W72æVçbå5U$4UôD%õU$Ã°Ğ¦6öç7BFW7DÆö÷&6²Ò†2‚"ÒÖÆÆ÷rÖÆö÷&6²×FW7B"“°Ğ¦6öç7BFö6¶W%FW7D6Æ–VçBÒ&ö6W72æVçbäÅEô$4µUôDô4´U%ô4Ä”TåBÓÓÒ'G'VR#°Ğ¦6öç7B&6VÆ–æRÒ†2‚"Ò×&RÖÖ–w&F–öâÖ&6VÆ–æR"“°Ğ¦6öç7BW†V7WFRÒ†2‚"ÒÖW†V7WFR"“°Ğ¦6öç7B—6òÒæWrFFR‚’çFô•4õ7G&–ær‚’ç&WÆ6TÆÂ‚#¢"Â""’ç&WÆ6TÆÂ‚"Ò"Â""“°Ğ¦6öç7BÆö÷&6´†÷7G2ÒæWr6WB…²##rããã"Â&Æö6Æ†÷7B%Ò“°Ğ Ğ¦76W'Bæö²‡&Vbbbõå¶×£Ó•×³#ÒBòçFW7B‡&Vb’Â"Ò×&ö¦V7B×&Vb—2&WV—&VB"“°Ğ¦76W'Bæö²‡&ö÷BÂ$$4µUõ$ôõB—2&WV—&VB"“°Ğ¦76W'Bæö²†•W&ÂbbFF&6UW&ÂÂ%7W&6RU$ÂæBFF&6RU$Â&R&WV—&VB"“°Ğ¦6öç7B’ÒæWrU$Â†•W&Â“°Ğ¦6öç7BF"ÒæWrU$Â†FF&6UW&Â“°Ğ¦6öç7B—4Æö÷&6²ÒÆö÷&6´†÷7G2æ†2†’æ†÷7FæÖR’bbÆö÷&6´†÷7G2æ†2†F"æ†÷7FæÖR“°Ğ¦–b†—4Æö÷&6²’°Ğ¢76W'Bæö²‡FW7DÆö÷&6²Â&Æö÷&6²W‡÷'B&WV—&W2ÒÖÆÆ÷rÖÆö÷&6²×FW7B"“°Ğ¢76W'Bæö²‚Fö6¶W%FW7D6Æ–VçBÇÂFW7DÆö÷&6²Â&6öçF–æW"6Æ–VçB—2FW7BÖöæÇ’"“°Ğ§ÒVÇ6R°Ğ¢76W'BæWVÂ†’æ÷&–v–âÂ‡GG3¢òòG·&VgÒç7W&6Ræ6öÂ'&ö¦V7B&VbFöW2æ÷BÖF6‚’†÷7B"“°Ğ¢6öç7BF—&V7BÒF"æ†÷7FæÖRÓÓÒF"âG·&VgÒç7W&6Ræ6ö°Ğ¢6öç7B6W76–öåööÆW"Òõæw2ÕÆB²Õ¶×¥Ò²ƒó¢Õ¶×¥Ò²’²ÕÆBµÂçööÆW%Âç7W&6UÂæ6öÒBòçFW7B†F"æ†÷7FæÖRĞ¢bb¶÷7Fw&W2âG·&VgÖÂ6Æ•öÆöv–å÷÷7Fw&W2âG·&VgÖÒæ–æ6ÇVFW2†FV6öFUU$”6ö×öæVçB†F"çW6W&æÖR’Ğ¢bb†F"ç÷'BÓÓÒ""ÇÂF"ç÷'BÓÓÒ#SC3""“°Ğ¢76W'Bæö²†F—&V7BÇÂ6W76–öåööÆW"Â'W6RF†RÖF6†–ærF—&V7BFF&6R†÷7B÷"&ö¦V7B×66÷VB6W76–öâööÆW""“°Ğ¢76W'BæWVÂ†6öæf—&ÖVE&VbÂ&VbÂ'&öGV7F–öâW‡÷'B&WV—&W2ÒÖ6öæf—&Ò×&ö¦V7B×&VbÇ6ÖR×&Vcâ"“°Ğ¢76W'Bæö²‡6W'f–6T¶W’Â%5U$4Uõ4U%d”4Uõ$ôÄUô´U’—2&WV—&VB"“°Ğ§ĞĞ¦–b‚W†V7WFR’°Ğ¢6öç6öÆRæÆör„¥4ôâç7G&–æv–g’‡²ÖöFS¢'ÆâÖöæÇ’"Â&ö¦V7E&Vc¢&VbÂÆö÷&6³¢—4Æö÷&6²Â&ö÷BÂ–æ6ÇVFW3¢²'V&Æ–266†VÖöFFGV×"Â$WF‚W6W"Öæ–fW7B"Â%7F÷&vR'V6¶WB6WGF–æw2æBö&¦V7B'—FW2"Â%4„Ó#Sbf–ÆRÖæ–fW7B%ÒÒ’“°Ğ¢&ö6W72æW†—Bƒ“°Ğ§ĞĞ¦6öç7BtGV×6†V6²ÒFö6¶W%FW7D6Æ–VçBòçVÆÂ¢7vå7–æ2‚'uöGV×"Â²"Ò×fW'6–öâ%ÒÂ²7FF–ó¢&–væ÷&R"Ò“°Ğ¦–b‚Fö6¶W%FW7D6Æ–VçB’76W'BæWVÂ‡tGV×6†V6²ç7FGW2ÂÂ'uöGV×—2&WV—&VC²–ç7FÆÂ6ö×F–&ÆR÷7Fw&U5Â6Æ–VçB&Vf÷&RW‡÷'F–ær"“°Ğ¦gVæ7F–öâ76W'Ev–æF÷w4&6·WVæ7'—F–öâ‡F&vWBÂfW&–g”f–ÆW2ÒfÇ6R’°Ğ¢76W'BæWVÂ‡&ö6W72çÆFf÷&ÒÂ'v–ã3""Â'&öGV7F–öâW‡÷'B—27W'&VçFÇ’&W7G&–7FVBFòv–æF÷w2"“°Ğ¢6öç7B67&—BÒf–ÆUU$ÅFõF‚†æWrU$Â‚"âö76W'BÖ&6·WÖVæ7'—F–öâç3"Â–×÷'BæÖWFçW&Â’“°Ğ¢6öç7B&w2Ò²"Ôæõ&öf–ÆR"Â"Ôæöä–çFW&7F—fR"Â"Ôf–ÆR"Â67&—BÂ"ÕF&vWEF‚"ÂF&vWEÓ°Ğ¢–b‡fW&–g”f–ÆW2’&w2çW6‚‚"ÕfW&–g”f–ÆW2"“°Ğ¢76W'BæWVÂ‡7vå7–æ2‚'÷vW'6†VÆÂæW†R"Â&w2Â²7FF–ó¢&–væ÷&R"Ò’ç7FGW2ÂÀĞ¢&&6·WVæ7'—F–öâ6÷VÆBæ÷B&RfW&–f–VB"“°Ğ§ĞĞ¦–b‚—4Æö÷&6²’76W'Ev–æF÷w4&6·WVæ7'—F–öâ‡F‚ç&W6öÇfR‡&ö÷B’“°Ğ¦76W'Bæö²‡6W'f–6T¶W’Â%5U$4Uõ4U%d”4Uõ$ôÄUô´U’—2&WV—&VBf÷"âW†V7WFVB6æ6†÷B"“°Ğ¦6öç7BF&vWE&ö÷BÒF‚ç&W6öÇfR‡&ö÷B“°Ğ¦v—BÖ¶F—"‡F&vWE&ö÷BÂ²&V7W'6—fS¢G'VRÂÖöFS¢ósÒ“°Ğ¦6öç7B&ö÷D–æfòÒv—B7FB‡F&vWE&ö÷B“°Ğ¦76W'Bæö²‡&ö÷D–æfòæ—4F—&V7F÷'’‚’Â$$4µUõ$ôõB×W7B&RF—&V7F÷'’"“°Ğ¦6öç7B6æ6†÷DF—"ÒF‚æ¦ö–â‡F&vWE&ö÷BÂÇBÖ&6·WÒG¶—6÷ÒÒG·&VgÖ“°Ğ¦v—BÖ¶F—"‡6æ6†÷DF—"Â²ÖöFS¢ósÒ“°Ğ¦6öç7B7F'FVDBÒæWrFFR‚’çFô•4õ7G&–ær‚“°Ğ¦6öç7B'F–ÂÒF‚æ¦ö–â‡6æ6†÷DF—"Â$”ä4ôÕÄUDR"“°Ğ¦v—Bw&—FTf–ÆR‡'F–ÂÂ$W‡÷'B7F'FVC²Fòæ÷B&W7F÷&RF†—2föÆFW"VæÆW72Öæ–fW7Bæ§6öâW†—7G2åÆâ"Â²ÖöFS¢ócÒ“°Ğ¦6öç7BF–vW7Df–ÆRÒ7–æ2†f–ÆVæÖR’Óâ7&VFT†6‚‚'6†#Sb"’çWFFR†v—B&VDf–ÆR†f–ÆVæÖR’’æF–vW7B‚&†W‚"“°Ğ¦6öç7BF–vW7D§6öâÒ‡fÇVR’Óâ7&VFT†6‚‚'6†#Sb"’çWFFR„¥4ôâç7G&–æv–g’‡fÇVR’’æF–vW7B‚&†W‚"“°Ğ¦6öç7B'VâÒ†6öÖÖæBÂ6öÖÖæD&w2ÂVçb’ÓâæWr&öÖ—6R‚‡&W6öÇfRÂ&V¦V7B’Óâ°Ğ¢6öç7B6†–ÆBÒ7vâ†6öÖÖæBÂ6öÖÖæD&w2Â²VçbÂ7FF–ó¢&–væ÷&R"Ò“°Ğ¢6†–ÆBæöæ6R‚&W'&÷""Â&V¦V7B“°Ğ¢6†–ÆBæöæ6R‚&W†—B"Â†6öFR’Óâ6öFRÓÓÒò&W6öÇfR‚’¢&V¦V7B†æWrW'&÷"†G¶6öÖÖæGÒf–ÆVBv—F‚W†—BG¶6öFWÖ’’“°Ğ§Ò“°Ğ¦6öç7B'Vä6GW&RÒ†6öÖÖæBÂ6öÖÖæD&w2ÂVçb’ÓâæWr&öÖ—6R‚‡&W6öÇfRÂ&V¦V7B’Óâ°Ğ¢6öç7B6†–ÆBÒ7vâ†6öÖÖæBÂ6öÖÖæD&w2Â²VçbÂ7FF–ó¢²&–væ÷&R"Â'—R"Â&–væ÷&R%ÒÒ“°Ğ¢ÆWB÷WGWBÒ"#°Ğ¢6†–ÆBç7FF÷WBç6WDVæ6öF–ær‚'WFc‚"“°Ğ¢6†–ÆBç7FF÷WBæöâ‚&FF"Â†6‡Væ²’Óâ²÷WGWB³Ò6‡Væ³²Ò“°Ğ¢6†–ÆBæöæ6R‚&W'&÷""Â&V¦V7B“°Ğ¢6†–ÆBæöæ6R‚&W†—B"Â†6öFR’Óâ6öFRÓÓÒò&W6öÇfR†÷WGWBçG&–Ò‚’’¢&V¦V7B†æWrW'&÷"†G¶6öÖÖæGÒf–ÆVBv—F‚W†—BG¶6öFWÖ’’“°Ğ§Ò“°Ğ¦ÆWB†6RÒ'&ö¦V7BÖWFFFæB–æ—F–Â–çfVçF÷&–W2#°Ğ§G'’°Ğ¢6öç7BFÖ–âÒ7&VFT6Æ–VçB†’æ÷&–v–âÂ6W'f–6T¶W’Â²WFƒ¢²W'6—7E6W76–öã¢fÇ6RÂWFõ&Vg&W6…Fö¶Vã¢fÇ6RÒÒ“°Ğ¢6öç7BÆ—7DÆÅW6W'2Ò7–æ2‚’Óâ°Ğ¢6öç7B&W7VÇBÒµÓ°Ğ¢f÷"†ÆWBvRÒ²²vR²²’°Ğ¢6öç7B&W7öç6RÒv—BFÖ–âæWF‚æFÖ–âæÆ—7EW6W'2‡²vRÂW%vS¢SÒ“°Ğ¢76W'Bæ–dW'&÷"‡&W7öç6RæW'&÷"“°Ğ¢&W7VÇBçW6‚‚ââç&W7öç6RæFFçW6W'2“°Ğ¢–b‡&W7öç6RæFFçW6W'2æÆVæwF‚ÂS’'&V³°Ğ¢ĞĞ¢&WGW&â&W7VÇC°Ğ¢Ó°Ğ¢6öç7BWF„f–ævW'&–çBÒ‡&÷w2’ÓâF–vW7D§6öâ‡&÷w2æÖ‚‡R’Óâ·Ræ–BÂRçWFFVEöBÂRæVÖ–ÂóòçVÆÂÂRç†öæRóòçVÆÅÒ’ç6÷'B‚†Â"’Óâ³ÒæÆö6ÆT6ö×&R†%³Ò’’“°Ğ¢6öç7B–æ—F–ÅW6W'2Òv—BÆ—7DÆÅW6W'2‚“°Ğ¢6öç7B–æ—F–ÄWF„f–ævW'&–çBÒWF„f–ævW'&–çB†–æ—F–ÅW6W'2“°Ğ¢6öç7B'V6¶WE&W7VÇBÒv—BFÖ–âç7F÷&vRæÆ—7D'V6¶WG2‚“°Ğ¢76W'Bæ–dW'&÷"†'V6¶WE&W7VÇBæW'&÷"“°Ğ¢6öç7B&V6÷fW'”'V6¶WBÒ'V6¶WE&W7VÇBæFFæf–æB‚‡²–BÒ’Óâ–BÓÓÒv—F†G&vÄ¦÷W&æÄ'V6¶WB“°Ğ¢76W'Bæö²‚&V6÷fW'”'V6¶WBÇÂ&V6÷fW'”'V6¶WBçV&Æ–2ÓÓÒfÇ6RÂ'v—F†G&vÂ&V6÷fW'’'V6¶WB×W7B&R&—fFR"“°Ğ¢6öç7BÆ–6F–öä'V6¶WG2Ò‡&÷w2’Óâ&÷w2æf–ÇFW"‚‡²–BÒ’Óâ–BÓÒv—F†G&vÄ¦÷W&æÄ'V6¶WBĞ¢æÖ‚‡²–BÂæÖRÂV&Æ–3¢—5V&Æ–2Âf–ÆU÷6—¦UöÆ–Ö—BÂÆÆ÷vVEöÖ–ÖU÷G—W2Ò’Óâ‡²–BÂæÖRÂV&Æ–3¢—5V&Æ–2Âf–ÆU÷6—¦UöÆ–Ö—BÂÆÆ÷vVEöÖ–ÖU÷G—W2Ò’“°Ğ¢6öç7B'V6¶WG2ÒÆ–6F–öä'V6¶WG2†'V6¶WE&W7VÇBæFF“°Ğ¢6öç7B–æ—F–Ä'V6¶WDf–ævW'&–çBÒF–vW7D§6öâ†'V6¶WG2“°Ğ¢6öç7BÆ—7E7F÷&vT–çfVçF÷'’Ò7–æ2‚’Óâ°Ğ¢6öç7BVçG&–W2ÒµÓ°Ğ¢f÷"†6öç7B'V6¶WBöb'V6¶WG2’°Ğ¢6öç7BvÆ²Ò7–æ2‡&Vf—‚Ò""’Óâ°Ğ¢f÷"†ÆWBöfg6WBÒ²²öfg6WB³Ò’°Ğ¢6öç7BÆ—7FVBÒv—BFÖ–âç7F÷&vRæg&öÒ†'V6¶WBææÖR’æÆ—7B‡&Vf—‚Â²Æ–Ö—C¢Âöfg6WBÂ6÷'D'“¢²6öÇVÖã¢&æÖR"Â÷&FW#¢&62"ÒÒ“°Ğ¢76W'Bæ–dW'&÷"†Æ—7FVBæW'&÷"“°Ğ¢f÷"†6öç7BVçG'’öbÆ—7FVBæFF’°Ğ¢6öç7BæÖRÒ&Vf—‚òG·&Vf—‡ÒòG¶VçG'’ææÖWÖ¢VçG'’ææÖS°Ğ¢–b‚VçG'’æ–BbbVçG'’æÖWFFF’²v—BvÆ²†æÖR“²6öçF–çVS²ĞĞ¢VçG&–W2çW6‚…¶'V6¶WBææÖRÂæÖRÂVçG'’æ–BóòçVÆÂÂVçG'’çWFFVEöBóòçVÆÂÂVçG'’æÖWFFFòç6—¦RóòçVÆÅÒ“°Ğ¢ĞĞ¢–b†Æ—7FVBæFFæÆVæwF‚Â’'&V³°Ğ¢ĞĞ¢Ó°Ğ¢v—BvÆ²‚“°Ğ¢ĞĞ¢&WGW&âVçG&–W2ç6÷'B‚†Â"’ÓâG¶³×ÒòG¶³×ÖæÆö6ÆT6ö×&R†G¶%³×ÒòG¶%³×Ö’“°Ğ¢Ó°Ğ¢6öç7B–æ—F–Å7F÷&vT–çfVçF÷'’Òv—BÆ—7E7F÷&vT–çfVçF÷'’‚“°Ğ¢6öç7B–æ—F–Å7F÷&vTf–ævW'&–çBÒF–vW7D§6öâ†–æ—F–Å7F÷&vT–çfVçF÷'’“°Ğ¢6öç7Bw72ÒFV6öFUU$”6ö×öæVçB†F"ç77v÷&B“°Ğ¢6öç7BGV×&öÆT&w2Ò—4Æö÷&6²bbFV6öFUU$”6ö×öæVçB†F"çW6W&æÖR’ÓÓÒ6Æ•öÆöv–å÷÷7Fw&W2âG·&VgÖ Ğ¢ò²"Ò×&öÆS×÷7Fw&W2%ĞĞ¢¢µÓ°Ğ¢6öç7BF$æÖRÒFV6öFUU$”6ö×öæVçB†F"çF†æÖRç6Æ–6Rƒ’“°Ğ¢6öç7BGV×F‚ÒF‚æ¦ö–â‡6æ6†÷DF—"Â'V&Æ–2æGV×"“°Ğ¢6öç7BF$VçbÒ²ââç&ö6W72æVçbÂu55tõ$C¢w72Âu54ÄÔôDS¢—4Æö÷&6²ò&F—6&ÆR"¢'&WV—&R"Ó°Ğ¢6öç7BÇ6ä&w2Ò²"ÒÖ†÷7B"ÂF"æ†÷7FæÖRÂ"Ò×÷'B"ÂF"ç÷'BÇÂ#SC3""Â"Ò×W6W&æÖR"ÂFV6öFUU$”6ö×öæVçB†F"çW6W&æÖR’Â"ÒÖF&æÖR"ÂF$æÖRÂ"Õ„B"Â"Ö2"Â'6VÆV7Buö6FÆörçuö7W'&VçE÷vÅöÇ6â‚“£§FW‡B%Ó°Ğ¢6öç7B&VDFF&6TÇ6âÒ7–æ2‚’Óâ°Ğ¢6öç7B÷WGWBÒFö6¶W%FW7D6Æ–Vç@Ğ¢òv—B'Vä6GW&R‚&Fö6¶W""Â²''Vâ"Â"Ò×&Ò"Â"ÒÖæWGv÷&²"Â&†÷7B"Â"ÒÖVçb"Â%u55tõ$B"Â"ÒÖVçb"Â%u54ÄÔôDR"Â'÷7Fw&W3£r"Â'7Â"ÂââæÇ6ä&w5ÒÂF$VçbĞ¢¢v—B'Vä6GW&R‚'7Â"ÂÇ6ä&w2ÂF$Vçb“°Ğ¢76W'BæÖF6‚†÷WGWBÂõå³Ó”ÔeÒµÂõ³Ó”ÔeÒ²Bö’Â&FF&6RtÂ÷6—F–öâ6÷VÆBæ÷B&RfW&–f–VB"“°Ğ¢&WGW&â÷WGWC°Ğ¢Ó°Ğ¢†6RÒ'V&Æ–2FF&6R6æ6†÷BGV×æBtÂ6öç6—7FVæ7’6†V6²#°Ğ¢6öç7BFF&6TÇ6ä&Vf÷&TGV×Òv—B&VDFF&6TÇ6â‚“°Ğ¢–b†&6VÆ–æR’°Ğ¢6öç7B6†V6²Ò'6VÆV7BFõ÷&Vv6Æ72‚wV&Æ–2æÇE÷v—F†G&vÇ2r’—2çVÆÂæBFõ÷&Vv6Æ72‚wV&Æ–2æÇE÷&W÷'G2r’—2çVÆÂæBFõ÷&VvæÖW76R‚vÇE÷6–vçWr’—2çVÆÂæBFõ÷&Vv6Æ72‚w7W&6UöÖ–w&F–öç2ç66†VÖöÖ–w&F–öç2r’—2çVÆÂ#°Ğ¢6öç7B&w2Ò²ââæÇ6ä&w2ç6Æ–6RƒÂÓ’Â6†V6µÓ°Ğ¢6öç7B&—7F–æRÒFö6¶W%FW7D6Æ–Vç@Ğ¢òv—B'Vä6GW&R‚&Fö6¶W""Â²''Vâ"Â"Ò×&Ò"Â"ÒÖæWGv÷&²"Â&†÷7B"Â"ÒÖVçb"Â%u55tõ$B"Â"ÒÖVçb"Â%u54ÄÔôDR"Â'÷7Fw&W3£r"Â'7Â"Âââæ&w5ÒÂF$VçbĞ¢¢v—B'Vä6GW&R‚'7Â"Â&w2ÂF$Vçb“°Ğ¢76W'BæWVÂ‡&—7F–æRÂ'B"Â'&RÖÖ–w&F–öâ&6VÆ–æR&WV—&W2F†RfW&–f–VB÷&–v–æÂ66†VÖ"“°Ğ¢ĞĞ¢6öç7BGV×&w2Ò²"ÒÖ†÷7B"ÂF"æ†÷7FæÖRÂ"Ò×÷'B"ÂF"ç÷'BÇÂ#SC3""Â"Ò×W6W&æÖR"ÂFV6öFUU$”6ö×öæVçB†F"çW6W&æÖR’Â"ÒÖF&æÖR"ÂF$æÖRÂ"ÒÖf÷&ÖCÖ7W7FöÒ"Â"Ò×6W&–Æ—¦&ÆRÖFVfW'&&ÆR"Â"Ò×66†VÖ×V&Æ–2"Ââââ†&6VÆ–æRòµÒ¢²"Ò×66†VÖ×7W&6UöÖ–w&F–öç2"Â"Ò×66†VÖÖÇE÷6–vçW"Â"ÒÖW†6ÇVFR×F&ÆRÖFFÖÇE÷6–vçWæFÖ—76–öç2"Â"ÒÖW†6ÇVFR×F&ÆRÖFFÖÇE÷6–vçWævöövÆUöFÖ—76–öç2%Ò’Â"ÒÖæòÖ÷væW""Â"ÒÖf–ÆR"ÂFö6¶W%FW7D6Æ–VçBò"ö&6·W÷V&Æ–2æGV×"¢GV×F…Ó°Ğ¢–b†Fö6¶W%FW7D6Æ–VçB’°Ğ¢76W'Bæö²†—4Æö÷&6²Â&6öçF–æW&—¦VBuöGV×—2ÆÆ÷vVBöæÇ’v–ç7BÆö÷-öÓ‹h‘éì¶»§q«^w›Øš™XİÈJNÃBˆHØ]ÚÈÊˆ[˜[YÜˆ[˜ÛÛ\]HÛ˜\ÚİÈ\™H™]™\ˆ\ÙY\È˜\Ù[[™\Ëˆ
-‹ÈCBˆCBˆš[Ü‹œÛÜ
+#!/usr/bin/env node
+// Read-only Supabase snapshot exporter. Production mode requires explicit project
+// confirmation and a verified encrypted Windows directory. CI may opt into loopback only.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { spawn, spawnSync } from "node:child_process";
+import { constants as fsConstants, copyFile, lstat, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createClient } from "@supabase/supabase-js";
+import { withdrawalJournalBucket } from "../lib/withdrawal-journal.mjs";
+import { canReuseStorageBytes, inspectDatabaseLsnRange, publicCatalogTablesSql, toBackupAuthUser, verifyPublicArchiveTables } from "./ops-backup-data.mjs";
 
-KŠHOˆ‹™š[š\ÚY]HK™š[š\ÚY]
-NÃBˆÛÛœİ˜\Ù[[™HHš[Ü–ÌNÃBˆYˆ
-˜\Ù[[™JHİÜ˜YÙU˜[œÙ™\‹˜˜\Ù[[™HH˜\Ù[[™K›˜[YNÃBˆÛÛœİ˜\Ù[[™SØš™XİÈH™]ÈX\
+const args = process.argv.slice(2);
+const value = (name) => {
+  const i = args.indexOf(name);
+  return i < 0 ? undefined : args[i + 1];
+};
+const has = (name) => args.includes(name);
+const ref = value("--project-ref");
+const confirmedRef = value("--confirm-project-ref");
+const root = process.env.BACKUP_ROOT;
+const apiUrl = process.env.SUPABASE_URL;
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const databaseUrl = process.env.SUPABASE_DB_URL;
+const testLoopback = has("--allow-loopback-test");
+const dockerTestClient = process.env.LT_BACKUP_DOCKER_CLIENT === "true";
+const baseline = has("--pre-migration-baseline");
+const execute = has("--execute");
+const iso = new Date().toISOString().replaceAll(":", "").replaceAll("-", "");
+const loopbackHosts = new Set(["127.0.0.1", "localhost"]);
 
-˜\Ù[[™OË›Øš™XİÈÏÈ×JCBˆ™š[\Š
-Øš™Xİ
-HOˆØš™XİšY	‰ˆØš™Xİ\]Y]	‰ˆ[X™\‹š\Ñš[š]JØš™Xİœ™\ÜYÚ^™JJCBˆ›X\
+assert.ok(ref && /^[a-z0-9]{20}$/.test(ref), "--project-ref is required");
+assert.ok(root, "BACKUP_ROOT is required");
+assert.ok(apiUrl && databaseUrl, "Supabase URL and database URL are required");
+const api = new URL(apiUrl);
+const db = new URL(databaseUrl);
+const isLoopback = loopbackHosts.has(api.hostname) && loopbackHosts.has(db.hostname);
+if (isLoopback) {
+  assert.ok(testLoopback, "loopback export requires --allow-loopback-test");
+  assert.ok(!dockerTestClient || testLoopback, "container client is test-only");
+} else {
+  assert.equal(api.origin, `https://${ref}.supabase.co`, "project ref does not match API host");
+  const direct = db.hostname === `db.${ref}.supabase.co`;
+  const sessionPooler = /^aws-\d+-[a-z]+(?:-[a-z]+)+-\d+\.pooler\.supabase\.com$/.test(db.hostname)
+    && [`postgres.${ref}`, `cli_login_postgres.${ref}`].includes(decodeURIComponent(db.username))
+    && (db.port === "" || db.port === "5432");
+  assert.ok(direct || sessionPooler, "use the matching direct database host or project-scoped session pooler");
+  assert.equal(confirmedRef, ref, "production export requires --confirm-project-ref <same-ref>");
+  assert.ok(serviceKey, "SUPABASE_SERVICE_ROLE_KEY is required");
+}
+if (!execute) {
+  console.log(JSON.stringify({ mode: "plan-only", projectRef: ref, loopback: isLoopback, root, includes: ["public schema/data dump", "Auth user manifest", "Storage bucket settings and object bytes", "SHA-256 file manifest"] }));
+  process.exit(0);
+}
+const pgDumpCheck = dockerTestClient ? null : spawnSync("pg_dump", ["--version"], { stdio: "ignore" });
+if (!dockerTestClient) assert.equal(pgDumpCheck.status, 0, "pg_dump is required; install a compatible PostgreSQL client before exporting");
+function assertWindowsBackupEncryption(target, verifyFiles = false) {
+  assert.equal(process.platform, "win32", "production export is currently restricted to Windows");
+  const script = fileURLToPath(new URL("./assert-backup-encryption.ps1", import.meta.url));
+  const args = ["-NoProfile", "-NonInteractive", "-File", script, "-TargetPath", target];
+  if (verifyFiles) args.push("-VerifyFiles");
+  assert.equal(spawnSync("powershell.exe", args, { stdio: "ignore" }).status, 0,
+    "backup encryption could not be verified");
+}
+if (!isLoopback) assertWindowsBackupEncryption(path.resolve(root));
+assert.ok(serviceKey, "SUPABASE_SERVICE_ROLE_KEY is required for an executed snapshot");
+const targetRoot = path.resolve(root);
+await mkdir(targetRoot, { recursive: true, mode: 0o700 });
+const rootInfo = await stat(targetRoot);
+assert.ok(rootInfo.isDirectory(), "BACKUP_ROOT must be a directory");
+const snapshotDir = path.join(targetRoot, `lt-backup-${iso}-${ref}`);
+await mkdir(snapshotDir, { mode: 0o700 });
+const startedAt = new Date().toISOString();
+const partial = path.join(snapshotDir, "INCOMPLETE");
+await writeFile(partial, "Export started; do not restore this folder unless manifest.json exists.\n", { mode: 0o600 });
+const digestFile = async (filename) => createHash("sha256").update(await readFile(filename)).digest("hex");
+const digestJson = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const run = (command, commandArgs, env) => new Promise((resolve, reject) => {
+  const child = spawn(command, commandArgs, { env, stdio: "ignore" });
+  child.once("error", reject);
+  child.once("exit", (code) => code === 0 ? resolve() : reject(new Error(`${command} failed with exit ${code}`)));
+});
+const runCapture = (command, commandArgs, env) => new Promise((resolve, reject) => {
+  const child = spawn(command, commandArgs, { env, stdio: ["ignore", "pipe", "ignore"] });
+  let output = "";
+  child.stdout.setEncoding("utf8");
+  child.stdout.on("data", (chunk) => { output += chunk; });
+  child.once("error", reject);
+  child.once("exit", (code) => code === 0 ? resolve(output.trim()) : reject(new Error(`${command} failed with exit ${code}`)));
+});
+let phase = "project metadata and initial inventories";
+try {
+  const admin = createClient(api.origin, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const listAllUsers = async () => {
+    const result = [];
+    for (let page = 1; ; page++) {
+      const response = await admin.auth.admin.listUsers({ page, perPage: 500 });
+      assert.ifError(response.error);
+      result.push(...response.data.users);
+      if (response.data.users.length < 500) break;
+    }
+    return result;
+  };
+  const authFingerprint = (rows) => digestJson(rows.map((u) => [u.id, u.updated_at, u.email ?? null, u.phone ?? null]).sort((a, b) => a[0].localeCompare(b[0])));
+  const initialUsers = await listAllUsers();
+  const initialAuthFingerprint = authFingerprint(initialUsers);
+  const bucketResult = await admin.storage.listBuckets();
+  assert.ifError(bucketResult.error);
+  const recoveryBucket = bucketResult.data.find(({ id }) => id === withdrawalJournalBucket);
+  assert.ok(!recoveryBucket || recoveryBucket.public === false, "withdrawal recovery bucket must be private");
+  const applicationBuckets = (rows) => rows.filter(({ id }) => id !== withdrawalJournalBucket)
+    .map(({ id, name, public: isPublic, file_size_limit, allowed_mime_types }) => ({ id, name, public: isPublic, file_size_limit, allowed_mime_types }));
+  const buckets = applicationBuckets(bucketResult.data);
+  const initialBucketFingerprint = digestJson(buckets);
+  const listStorageInventory = async () => {
+    const entries = [];
+    for (const bucket of buckets) {
+      const walk = async (prefix = "") => {
+        for (let offset = 0; ; offset += 100) {
+          const listed = await admin.storage.from(bucket.name).list(prefix, { limit: 100, offset, sortBy: { column: "name", order: "asc" } });
+          assert.ifError(listed.error);
+          for (const entry of listed.data) {
+            const name = prefix ? `${prefix}/${entry.name}` : entry.name;
+            if (!entry.id && !entry.metadata) { await walk(name); continue; }
+            entries.push([bucket.name, name, entry.id ?? null, entry.updated_at ?? null, entry.metadata?.size ?? null]);
+          }
+          if (listed.data.length < 100) break;
+        }
+      };
+      await walk();
+    }
+    return entries.sort((a, b) => `${a[0]}/${a[1]}`.localeCompare(`${b[0]}/${b[1]}`));
+  };
+  const initialStorageInventory = await listStorageInventory();
+  const initialStorageFingerprint = digestJson(initialStorageInventory);
+  const pgpass = decodeURIComponent(db.password);
+  const dumpRoleArgs = !isLoopback && decodeURIComponent(db.username) === `cli_login_postgres.${ref}`
+    ? ["--role=postgres"]
+    : [];
+  const dbName = decodeURIComponent(db.pathname.slice(1));
+  const dumpPath = path.join(snapshotDir, "public.dump");
+  const dbEnv = { ...process.env, PGPASSWORD: pgpass, PGSSLMODE: isLoopback ? "disable" : "require" };
+  const lsnArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "-XAt", "-c", "select pg_catalog.pg_current_wal_lsn()::text"];
+  const readDatabaseLsn = async () => {
+    const output = dockerTestClient
+      ? await runCapture("docker", ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", ...lsnArgs], dbEnv)
+      : await runCapture("psql", lsnArgs, dbEnv);
+    assert.match(output, /^[0-9A-F]+\/[0-9A-F]+$/i, "database WAL position could not be verified");
+    return output;
+  };
+  phase = "public database snapshot dump and WAL consistency check";
+  const databaseLsnBeforeDump = await readDatabaseLsn();
+  if (baseline) {
+    const check = "select to_regclass('public.lt_withdrawals') is null and to_regclass('public.lt_reports') is null and to_regnamespace('lt_signup') is null and to_regclass('supabase_migrations.schema_migrations') is null";
+    const args = [...lsnArgs.slice(0, -1), check];
+    const pristine = dockerTestClient
+      ? await runCapture("docker", ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", ...args], dbEnv)
+      : await runCapture("psql", args, dbEnv);
+    assert.equal(pristine, "t", "pre-migration baseline requires the verified original schema");
+  }
+  const dumpArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--serializable-deferrable", "--schema=public", ...(baseline ? [] : ["--schema=supabase_migrations", "--schema=lt_signup", "--exclude-table-data=lt_signup.admissions", "--exclude-table-data=lt_signup.google_admissions"]), "--no-owner", "--file", dockerTestClient ? "/backup/public.dump" : dumpPath];
+  if (dockerTestClient) {
+    assert.ok(isLoopback, "containerized pg_dump is allowed only against loopback");
+    await run("docker", ["run", "--rm", "--network", "host", "--volume", `${snapshotDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "pg_dump", ...dumpArgs], dbEnv);
+  } else {
+    await run("pg_dump", [...dumpRoleArgs, ...dumpArgs], dbEnv);
+  }
+  phase = "post-dump WAL diagnostic check";
+  const databaseLsnAfterDump = await readDatabaseLsn();
+  const databaseLsn = inspectDatabaseLsnRange(databaseLsnBeforeDump, databaseLsnAfterDump);
+  if (databaseLsn.advancedDuringDump) {
+    console.warn("WAL advanced during the serializable-deferrable database snapshot; archive consistency is verified from the snapshot and restore checks.");
+  }
+  const dockerPrefix = ["run", "--rm", "--network", "host", "--volume", `${snapshotDir}:/backup`, "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17"];
+  const files = [{ path: "public.dump", bytes: (await stat(dumpPath)).size, sha256: await digestFile(dumpPath) }];
+  const publicToc = dockerTestClient
+    ? await new Promise((resolve, reject) => {
+      const child = spawn("docker", [...dockerPrefix, "pg_restore", "--list", "/backup/public.dump"], { env: dbEnv, stdio: ["ignore", "pipe", "ignore"] });
+      let output = "";
+      child.stdout.setEncoding("utf8"); child.stdout.on("data", (chunk) => { output += chunk; });
+      child.once("error", reject); child.once("exit", (code) => code === 0 ? resolve(output) : reject(new Error(`pg_restore list failed with exit ${code}`)));
+    })
+    : spawnSync("pg_restore", ["--list", dumpPath], { encoding: "utf8" }).stdout;
+  assert.ok(publicToc, "public database archive inventory could not be read");
+  // A portable managed-service restore cannot replay role-specific DEFAULT ACL
+  // entries owned by Supabase-managed roles. Preserve ordinary object ACLs and
+  // policies; the target project's managed defaults remain in force.
+  const publicEntries = publicToc.split(/\r?\n/).filter((line) => {
+    if (/^\d+;\s+\d+\s+\d+\s+DEFAULT ACL\b/.test(line)) return false;
+    return line.startsWith(";") || (/^\d+;\s+\d+\s+\d+\s+/.test(line) && !/^\d+;\s+\d+\s+\d+\s+(SCHEMA - public|COMMENT - SCHEMA public)\b/.test(line));
+  });
+  const publicListPath = path.join(snapshotDir, "public.list");
+  const restoreList = `${publicEntries.join("\n")}\n`;
+  const publicTables = verifyPublicArchiveTables(publicToc, restoreList);
+  await writeFile(publicListPath, restoreList, { mode: 0o600, flag: "wx" });
+  files.push({ path: "public.list", bytes: (await stat(publicListPath)).size, sha256: await digestFile(publicListPath) });
+  phase = "managed Auth and Storage hook inventory";
+  const managedHooksPath = path.join(snapshotDir, "managed-hooks.dump");
+  const hooksArgs = ["--host", db.hostname, "--port", db.port || "5432", "--username", decodeURIComponent(db.username), "--dbname", dbName, "--format=custom", "--schema=auth", "--schema=storage", "--schema-only", "--section=post-data", "--no-owner", "--no-acl", "--file", dockerTestClient ? "/backup/managed-hooks.dump" : managedHooksPath];
+  if (dockerTestClient) await run("docker", [...dockerPrefix, "pg_dump", ...hooksArgs], dbEnv);
+  else await run("pg_dump", [...dumpRoleArgs, ...hooksArgs], dbEnv);
+  const toc = dockerTestClient
+    ? await new Promise((resolve, reject) => {
+      const child = spawn("docker", [...dockerPrefix, "pg_restore", "--list", "/backup/managed-hooks.dump"], { env: dbEnv, stdio: ["ignore", "pipe", "ignore"] });
+      let output = "";
+      child.stdout.setEncoding("utf8"); child.stdout.on("data", (chunk) => { output += chunk; });
+      child.once("error", reject); child.once("exit", (code) => code === 0 ? resolve(output) : reject(new Error(`pg_restore list failed with exit ${code}`)));
+    })
+    : spawnSync("pg_restore", ["--list", managedHooksPath], { encoding: "utf8" }).stdout;
+  assert.ok(toc, "managed Auth/Storage hook inventory could not be read");
+  const tocLines = toc.split(/\r?\n/);
+  const hookEntries = tocLines.filter((line) => line.startsWith(";") || /^\d+;\s+\d+\s+\d+\s+POLICY\s+storage\s+objects\s/.test(line) || /^\d+;\s+\d+\s+\d+\s+TRIGGER\s+(auth\s+users|storage\s+objects)\s+lt_/.test(line));
+  if (baseline) assert.ok(!hookEntries.some(line => / TRIGGER (auth users|storage objects) lt_/.test(line)), "unexpected application trigger before migrations");
+  for (const expected of baseline ? [] : ["lt_finish_withdrawal", "lt_deny_pending_auth_update", "lt_check_photo_write", "lt_deny_pending_photo_write"]) assert.ok(hookEntries.some((line) => line.includes(` ${expected} `)), `managed trigger is absent from hook inventory: ${expected}`);
+  assert.ok(hookEntries.some((line) => line.includes(" POLICY storage objects ")), "Storage object RLS policies are missing from hook inventory");
+  const deferredGuardNames = new Set(baseline ? [] : ["lt_deny_pending_auth_update", "lt_check_photo_write", "lt_deny_pending_photo_write"]);
+  const deferredGuardEntries = hookEntries.filter((line) =>
+    [...deferredGuardNames].some((name) => line.includes(` ${name} `))
+  );
+  const deferredGuardCounts = [...deferredGuardNames].map((name) =>
+    hookEntries.filter((line) => line.includes(` ${name} `)).length
+  );
+  assert.ok(deferredGuardEntries.length === deferredGuardNames.size
+    && deferredGuardCounts.every((count) => count === 1),
+  `withdrawal guard inventory mismatch: count=${deferredGuardEntries.length}; matches=${deferredGuardCounts.join(",")}`);
+  const preUploadHookEntries = hookEntries.filter((line) => line.startsWith(";") || !deferredGuardEntries.includes(line));
+  const hookListPath = path.join(snapshotDir, "managed-hooks.list");
+  const preUploadHookListPath = path.join(snapshotDir, "managed-hooks-preupload.list");
+  const deferredGuardListPath = path.join(snapshotDir, "managed-hooks-deferred.list");
+  await writeFile(hookListPath, `${hookEntries.join("\n")}\n`, { mode: 0o600, flag: "wx" });
+  await writeFile(preUploadHookListPath, `${preUploadHookEntries.join("\n")}\n`, { mode: 0o600, flag: "wx" });
+  await writeFile(deferredGuardListPath, `${["; Withdrawal write guards are installed only after owner-scoped Storage API upload in an isolated loopback restore.", ...tocLines.filter((line) => line.startsWith(";")).slice(0, 8), ...deferredGuardEntries].join("\n")}\n`, { mode: 0o600, flag: "wx" });
+  files.push({ path: "managed-hooks.dump", bytes: (await stat(managedHooksPath)).size, sha256: await digestFile(managedHooksPath) });
+  files.push({ path: "managed-hooks.list", bytes: (await stat(hookListPath)).size, sha256: await digestFile(hookListPath) });
+  files.push({ path: "managed-hooks-preupload.list", bytes: (await stat(preUploadHookListPath)).size, sha256: await digestFile(preUploadHookListPath) });
+  files.push({ path: "managed-hooks-deferred.list", bytes: (await stat(deferredGuardListPath)).size, sha256: await digestFile(deferredGuardListPath) });
+  phase = "Auth manifest and Storage object byte export";
+  const storageTransfer = { baseline: null, downloadedObjects: 0, downloadedBytes: 0, reusedObjects: 0, reusedBytes: 0 };
+  {
+    const allUsers = initialUsers.map(toBackupAuthUser);
+    const authPath = path.join(snapshotDir, "auth-users.json");
+    await writeFile(authPath, JSON.stringify(allUsers), { mode: 0o600, flag: "wx" });
+    files.push({ path: "auth-users.json", bytes: (await stat(authPath)).size, sha256: await digestFile(authPath) });
+    const objectManifest = [];
+    const safeObjectPath = (bucket, name) => {
+      const segments = [bucket, ...name.split("/")];
+      assert.ok(segments.every((part) => part && part !== "." && part !== ".." && !part.includes("\\") && !part.includes(":")), "unsafe Storage object path");
+      const resolved = path.resolve(snapshotDir, "storage", ...segments);
+      assert.ok(resolved.startsWith(path.resolve(snapshotDir, "storage") + path.sep), "Storage path escaped backup root");
+      return resolved;
+    };
+    // Reuse bytes only from a completed, same-project snapshot whose manifest
+    // and candidate object hashes verify. This is Storage transfer reuse only;
+    // database dumps and each new snapshot remain complete and self-contained.
+    const prior = [];
+    for (const entry of await readdir(targetRoot, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.isSymbolicLink() || !entry.name.startsWith("lt-backup-") || entry.name === path.basename(snapshotDir)) continue;
+      const directory = path.join(targetRoot, entry.name);
+      try {
+        await lstat(path.join(directory, "INCOMPLETE"));
+        continue;
+      } catch (error) { if (error?.code !== "ENOENT") throw error; }
+      try {
+        const manifest = JSON.parse(await readFile(path.join(directory, "manifest.json"), "utf8"));
+        const storageManifestPath = path.join(directory, "storage-manifest.json");
+        const storageManifestBytes = await readFile(storageManifestPath);
+        const recordedManifest = manifest.files?.find((file) => file.path === "storage-manifest.json");
+        if (manifest.format !== "like-turtle-backup-v1" || manifest.projectRef !== ref || !recordedManifest
+          || recordedManifest.bytes !== storageManifestBytes.length || recordedManifest.sha256 !== createHash("sha256").update(storageManifestBytes).digest("hex")) continue;
+        const storageManifest = JSON.parse(storageManifestBytes.toString("utf8"));
+        if (!Array.isArray(storageManifest.objects)) continue;
+        prior.push({ directory, name: entry.name, finishedAt: Date.parse(manifest.finishedAt), manifest, objects: storageManifest.objects });
+      } catch { /* Invalid or incomplete snapshots are never used as baselines. */ }
+    }
+    prior.sort((a, b) => b.finishedAt - a.finishedAt);
+    const baseline = prior[0];
+    if (baseline) storageTransfer.baseline = baseline.name;
+    const baselineObjects = new Map((baseline?.objects ?? [])
+      .filter((object) => object.id && object.updatedAt && Number.isFinite(object.reportedSize))
+      .map((object) => [`${object.bucket}/${object.path}`, object]));
+    for (const bucket of buckets) {
+      const walk = async (prefix = "") => {
+        for (let offset = 0; ; offset += 100) {
+          const listed = await admin.storage.from(bucket.name).list(prefix, { limit: 100, offset, sortBy: { column: "name", order: "asc" } });
+          assert.ifError(listed.error);
+          for (const entry of listed.data) {
+            const name = prefix ? `${prefix}/${entry.name}` : entry.name;
+            if (!entry.id && !entry.metadata) { await walk(name); continue; }
+            const localPath = safeObjectPath(bucket.name, name);
+            await mkdir(path.dirname(localPath), { recursive: true, mode: 0o700 });
+            const previous = baselineObjects.get(`${bucket.name}/${name}`);
+            const unchanged = previous && canReuseStorageBytes(previous, entry)
+              && Number.isFinite(previous.bytes) && previous.bytes === (entry.metadata?.size ?? previous.bytes);
+            let bytes;
+            let contentType;
+            let cacheControl;
+            if (unchanged) {
+              const priorFile = path.join(baseline.directory, path.relative(snapshotDir, localPath));
+              const priorInfo = await lstat(priorFile).catch(() => null);
+              const priorRecord = baseline.manifest.files.find((file) => file.path === path.relative(baseline.directory, priorFile).split(path.sep).join("/"));
+              if (priorInfo?.isFile() && !priorInfo.isSymbolicLink() && priorRecord
+                && priorInfo.size === priorRecord.bytes) {
+                bytes = await readFile(priorFile);
+                const priorHash = createHash("sha256").update(bytes).digest("hex");
+                if (priorHash === priorRecord.sha256 && bytes.length === previous.bytes) {
+                  await copyFile(priorFile, localPath, fsConstants.COPYFILE_EXCL);
+                  contentType = previous.contentType ?? "application/octet-stream";
+                  cacheControl = previous.cacheControl ?? null;
+                  storageTransfer.reusedObjects++;
+                  storageTransfer.reusedBytes += bytes.length;
+                } else bytes = undefined;
+              }
+            }
+            if (!bytes) {
+              const downloaded = await admin.storage.from(bucket.name).download(name);
+              assert.ifError(downloaded.error);
+              bytes = Buffer.from(await downloaded.data.arrayBuffer());
+              await writeFile(localPath, bytes, { mode: 0o600, flag: "wx" });
+              contentType = downloaded.data.type || entry.metadata?.mimetype || "application/octet-stream";
+              cacheControl = entry.metadata?.cacheControl ?? null;
+              storageTransfer.downloadedObjects++;
+              storageTransfer.downloadedBytes += bytes.length;
+            }
+            const sha256 = createHash("sha256").update(bytes).digest("hex");
+            const relative = path.relative(snapshotDir, localPath).split(path.sep).join("/");
+            files.push({ path: relative, bytes: bytes.length, sha256 });
+            objectManifest.push({
+              bucket: bucket.name,
+              path: name,
+              id: entry.id ?? null,
+              updatedAt: entry.updated_at ?? null,
+              reportedSize: entry.metadata?.size ?? null,
+              etag: entry.metadata?.eTag ?? entry.metadata?.etag ?? null,
+              bytes: bytes.length,
+              sha256,
+              contentType,
+              cacheControl,
+            });
+          }
+          if (listed.data.length < 100) break;
+        }
+      };
+      await walk();
+    }
+    phase = "cross-service inventory and relational reference verification";
+    const afterAuth = await listAllUsers();
+    const afterStorageInventory = await listStorageInventory();
+    const afterBuckets = await admin.storage.listBuckets();
+    assert.ifError(afterBuckets.error);
+    const currentBuckets = applicationBuckets(afterBuckets.data);
+    assert.equal(authFingerprint(afterAuth), initialAuthFingerprint, "Auth users changed during backup; snapshot was not finalized");
+    assert.equal(digestJson(afterStorageInventory), initialStorageFingerprint, "Storage object list changed during backup; snapshot was not finalized");
+    assert.equal(digestJson(currentBuckets), initialBucketFingerprint, "Storage bucket settings changed during backup; snapshot was not finalized");
+    assert.equal(digestJson(objectManifest.map((row) => [row.bucket, row.path]).sort((a, b) => `${a[0]}/${a[1]}`.localeCompare(`${b[0]}/${b[1]}`))), digestJson(initialStorageInventory.map(([bucket, name]) => [bucket, name])), "Storage listing and downloaded file set differ");
+    const authIds = new Set(initialUsers.map((user) => user.id));
+    const storageKeys = new Set(objectManifest.map((object) => `${object.bucket}/${object.path}`));
+    const readAll = async (table, columns) => {
+      const rows = [];
+      for (let offset = 0; ; offset += 500) {
+        const result = await admin.from(table).select(columns).range(offset, offset + 499);
+        assert.ifError(result.error);
+        rows.push(...result.data);
+        if (result.data.length < 500) break;
+      }
+      return rows;
+    };
+    const [reviews, posts, comments, growth, tortoises, notifications, likes] = await Promise.all([
+      publicTables.includes("reviews") ? readAll("reviews", "user_id") : [],
+      readAll("tortoise_posts", "author_id,image_paths"),
+      readAll("tortoise_comments", "author_id"),
+      readAll("tortoise_growth_records", "user_id,photo_path,tortoise_id"),
+      readAll("tortoises", "user_id,photo_path"),
+      readAll("tortoise_notifications", "recipient_id"),
+      readAll("tortoise_post_likes", "user_id"),
+    ]);
+    for (const userId of [...reviews.map((r) => r.user_id), ...posts.map((r) => r.author_id), ...comments.map((r) => r.author_id), ...growth.map((r) => r.user_id), ...tortoises.map((r) => r.user_id), ...notifications.map((r) => r.recipient_id), ...likes.map((r) => r.user_id)].filter((id) => id !== null)) {
+      assert.ok(authIds.has(userId), "database Auth UUID reference is missing from the Auth snapshot");
+    }
+    for (const post of posts) for (const objectPath of post.image_paths ?? []) assert.ok(storageKeys.has(`tortoise-post-images/${objectPath}`), "post photo reference is missing from the Storage snapshot");
+    for (const record of growth) if (record.photo_path) assert.ok(storageKeys.has(`tortoise-growth-photos/${record.photo_path}`), "growth photo reference is missing from the Storage snapshot");
+    for (const tortoise of tortoises) if (tortoise.photo_path) assert.ok(storageKeys.has(`tortoise-growth-photos/${tortoise.photo_path}`), "tortoise photo reference is missing from the Storage snapshot");
+    const storagePath = path.join(snapshotDir, "storage-manifest.json");
+    await writeFile(storagePath, JSON.stringify({ buckets, objects: objectManifest }), { mode: 0o600, flag: "wx" });
+    files.push({ path: "storage-manifest.json", bytes: (await stat(storagePath)).size, sha256: await digestFile(storagePath) });
+  }
+  phase = "public catalog stability check";
+  const catalogArgs = [...lsnArgs.slice(0, -1), publicCatalogTablesSql];
+  const catalog = dockerTestClient
+    ? await runCapture("docker", ["run", "--rm", "--network", "host", "--env", "PGPASSWORD", "--env", "PGSSLMODE", "postgres:17", "psql", ...catalogArgs], dbEnv)
+    : await runCapture("psql", catalogArgs, dbEnv);
+  assert.deepEqual(JSON.parse(catalog).sort(), publicTables, "public table catalog changed after the dump");
+  phase = "snapshot manifest finalization";
+  const finishedAt = new Date().toISOString();
+  const manifest = { format: "like-turtle-backup-v1", projectRef: ref, startedAt, finishedAt, databaseLsn, storageTransfer, consistency: "The public database dump uses PostgreSQL pg_dump's serializable-deferrable transaction snapshot; concurrent WAL activity is recorded diagnostically and does not invalidate that snapshot. The archive inventory and all snapshot files are SHA-256 verified. CI restores the archive into isolated targets and verifies rows, policies, grants, functions and relationships. Auth users, Storage object inventories and bucket settings are hashed before and after export; changed cross-service inventories leave the snapshot incomplete. Cross-service atomicity is not available, and application path references are checked against Storage objects before completion.", inventory: { authUsers: initialUsers.length, authSha256: initialAuthFingerprint, storageObjects: initialStorageInventory.length, storageSha256: initialStorageFingerprint, storageBuckets: buckets.length, bucketSettingsSha256: initialBucketFingerprint }, limitations: ["Auth passwords, identities, MFA factors, signing keys, sessions, and Auth settings are not included; restore generates temporary passwords and requires password reset.", "Supabase-managed database objects and project settings outside public/supabase_migrations plus selected Auth/Storage policies and project-owned triggers require separate managed-service setup."], files };
+  if (baseline) manifest.schemaStage = "pre-001";
+  manifest.publicTables = publicTables;
+  if (recoveryBucket) manifest.withdrawalRecovery = "storage-journal";
+  await writeFile(path.join(snapshotDir, "manifest.json"), JSON.stringify(manifest, null, 2), { mode: 0o600, flag: "wx" });
+  if (!isLoopback) assertWindowsBackupEncryption(snapshotDir, true);
+  const { unlink } = await import("node:fs/promises");
+  await unlink(partial);
+  console.log(`PASS: backup snapshot completed; files=${files.length}; personal data was not printed`);
+} catch (error) {
+  const code = typeof error?.code === "string" && /^[A-Z0-9_]{1,32}$/.test(error.code) ? error.code : "none";
+  console.error(`Backup incomplete; preserve the partial snapshot for operator review. Phase: ${phase}; category: ${error.name ?? "unknown"}; code: ${code}.`);
+  process.exitCode = 1;
+}
 
-Øš™Xİ
-HOˆØ	ÛØš™Xİ˜XÚÙ]KÉÛØš™Xİœ]XØš™XİJJNÃBˆ›Üˆ
-ÛÛœİXÚÙ]ÙˆXÚÙ]ÊHÃBˆÛÛœİØ[ÈH\Ş[˜È
-™Yš^HˆŠHOˆÃBˆ›Üˆ
-]Ù™œÙ]HÈÈÙ™œÙ]
-ÏHL
-HÃBˆÛÛœİ\İYH]ØZ]YZ[‹œİÜ˜YÙK™œ›ÛJXÚÙ]›˜[YJK›\İ
-™Yš^È[Z]ˆLÙ™œÙ]ÛÜNˆÈÛÛ[[ˆ›˜[YH‹Ü™\ˆ˜\ØÈˆHJNÃBˆ\ÜÙ\šY‘\œ›ÜŠ\İY™\œ›ÜŠNÃBˆ›Üˆ
-ÛÛœİ[HÙˆ\İY™]JHÃBˆÛÛœİ˜[YHH™Yš^È	Ü™Yš^KÉÙ[K›˜[Y_Xˆ[K›˜[YNÃBˆYˆ
-Y[KšY	‰ˆY[K›Y]Y]JHÈ]ØZ]Ø[Ê˜[YJNÈÛÛ[YNÈCBˆÛÛœİØØ[]HØY™SØš™Xİ]
-XÚÙ]›˜[YK˜[YJNÃBˆ]ØZ]ZÙ\Š]™\›˜[YJØØ[]
-KÈ™Xİ\œÚ]™NˆYK[ÙNˆÍÌJNÃBˆÛÛœİ™]š[İ\ÈH˜\Ù[[™SØš™XİË™Ù]
-	ØXÚÙ]›˜[Y_KÉÛ˜[Y_X
-NÃBˆÛÛœİ[˜Ú[™ÙYH™]š[İ\È	‰ˆØ[”™]\ÙTİÜ˜YÙP]\Ê™]š[İ\Ë[JCBˆ	‰ˆ[X™\‹š\Ñš[š]J™]š[İ\Ë˜]\ÊH	‰ˆ™]š[İ\Ë˜]\ÈOOH
-[K›Y]Y]OËœÚ^™HÏÈ™]š[İ\Ë˜]\ÊNÃBˆ]]\ÎÃBˆ]ÛÛ[\NÃBˆ]ØXÚPÛÛ›ÛÃBˆYˆ
-[˜Ú[™ÙY
-HÃBˆÛÛœİš[Ü‘š[HH]š›Ú[Š˜\Ù[[™K™\™XİÜK]œ™[]]™JÛ˜\Úİ\‹ØØ[]
-JNÃBˆÛÛœİš[Ü’[™›ÈH]ØZ]İ]
-š[Ü‘š[JK˜Ø]Ú
-
-
-HOˆ[
-NÃBˆÛÛœİš[Ü”™XÛÜ™H˜\Ù[[™K›X[šY™\İ™š[\Ë™š[™
-
-š[JHOˆš[Kœ]OOH]œ™[]]™J˜\Ù[[™K™\™XİÜKš[Ü‘š[JKœÜ]
-]œÙ\
-Kš›Ú[Š‹ÈŠJNÃBˆYˆ
-š[Ü’[™›ÏËš\Ñš[J
-H	‰ˆ\š[Ü’[™›Ëš\ÔŞ[X›ÛXÓ[šÊ
-H	‰ˆš[Ü”™XÛÜ™Bˆ	‰ˆš[Ü’[™›ËœÚ^™HOOHš[Ü”™XÛÜ™˜]\ÊHÃBˆ]\ÈH]ØZ]™XYš[Jš[Ü‘š[JNÃBˆÛÛœİš[Ü’\ÚHÜ™X]R\Ú
-œÚLMˆŠK\]J]\ÊK™YÙ\İ
-š^ŠNÃBˆYˆ
-š[Ü’\ÚOOHš[Ü”™XÛÜ™œÚLMˆ	‰ˆ]\Ë›[™İOOH™]š[İ\Ë˜]\ÊHÃBˆ]ØZ]ÛÜQš[Jš[Ü‘š[KØØ[]œĞÛÛœİ[ËÓÔQ’SWÑVÓ
-NÃBˆÛÛ[\HH™]š[İ\Ë˜ÛÛ[\HÏÈ˜\XØ][Û‹ÛØİ]\İ™X[HÃBˆØXÚPÛÛ›ÛH™]š[İ\Ë˜ØXÚPÛÛ›ÛÏÈ[ÃBˆİÜ˜YÙU˜[œÙ™\‹œ™]\ÙYØš™XİÊÊÎÃBˆİÜ˜YÙU˜[œÙ™\‹œ™]\ÙY]\È
-ÏH]\Ë›[™İÃBˆH[ÙH]\ÈH[™Yš[™YÃBˆCBˆCBˆYˆ
-X]\ÊHÃBˆÛÛœİİÛ›ØYYH]ØZ]YZ[‹œİÜ˜YÙK™œ›ÛJXÚÙ]›˜[YJK™İÛ›ØY
-˜[YJNÃBˆ\ÜÙ\šY‘\œ›ÜŠİÛ›ØYY™\œ›ÜŠNÃBˆ]\ÈHY™™\‹™œ›ÛJ]ØZ]İÛ›ØYY™]K˜\œ˜^PY™™\Š
-JNÃBˆ]ØZ]Üš]Qš[JØØ[]]\ËÈ[ÙNˆÍŒ›YÎˆŞˆJNÃBˆÛÛ[\HHİÛ›ØYY™]K\H[K›Y]Y]OË›Z[Y]\H˜\XØ][Û‹ÛØİ]\İ™X[HÃBˆØXÚPÛÛ›ÛH[K›Y]Y]OË˜ØXÚPÛÛ›ÛÏÈ[ÃBˆİÜ˜YÙU˜[œÙ™\‹™İÛ›ØYYØš™XİÊÊÎÃBˆİÜ˜YÙU˜[œÙ™\‹™İÛ›ØYY]\È
-ÏH]\Ë›[™İÃBˆCBˆÛÛœİÚLMˆHÜ™X]R\Ú
-œÚLMˆŠK\]J]\ÊK™YÙ\İ
-š^ŠNÃBˆÛÛœİ™[]]™HH]œ™[]]™JÛ˜\Úİ\‹ØØ[]
-KœÜ]
-]œÙ\
-Kš›Ú[Š‹ÈŠNÃBˆš[\Ëœ\Ú
-È]ˆ™[]]™K]\Îˆ]\Ë›[™İÚLMˆJNÃBˆØš™XİX[šY™\İœ\Ú
-ÃBˆXÚÙ]ˆXÚÙ]›˜[YKBˆ]ˆ˜[YKBˆYˆ[KšYÏÈ[Bˆ\]Y]ˆ[K\]YØ]ÏÈ[Bˆ™\ÜYÚ^™Nˆ[K›Y]Y]OËœÚ^™HÏÈ[Bˆ]YÎˆ[K›Y]Y]OË™UYÈÏÈ[K›Y]Y]OË™]YÈÏÈ[Bˆ]\Îˆ]\Ë›[™İBˆÚLM‹BˆÛÛ[\KBˆØXÚPÛÛ›ÛBˆJNÃBˆCBˆYˆ
-\İY™]K›[™İL
-Hœ™XZÎÃBˆCBˆNÃBˆ]ØZ]Ø[Ê
-NÃBˆCBˆ\ÙHH˜Ü›ÜÜË\Ù\šXÙH[™[ÜH[™™[][Û˜[™Y™\™[˜ÙH™\šYšXØ][ÛˆÃBˆÛÛœİY\]]H]ØZ]\İ[\Ù\œÊ
-NÃBˆÛÛœİY\”İÜ˜YÙR[™[ÜHH]ØZ]\İİÜ˜YÙR[™[ÜJ
-NÃBˆÛÛœİY\XÚÙ]ÈH]ØZ]YZ[‹œİÜ˜YÙK›\İXÚÙ]Ê
-NÃBˆ\ÜÙ\šY‘\œ›ÜŠY\XÚÙ]Ë™\œ›ÜŠNÃBˆÛÛœİİ\œ™[XÚÙ]ÈH\XØ][ÛXÚÙ]ÊY\XÚÙ]Ë™]JNÃBˆ\ÜÙ\™\]X[
-]]š[™Ù\œš[
-Y\]]
-K[š]X[]]š[™Ù\œš[]]\Ù\œÈÚ[™ÙY\š[™È˜XÚİ\ÈÛ˜\ÚİØ\È›İš[˜[^™YŠNÃBˆ\ÜÙ\™\]X[
-YÙ\İœÛÛŠY\”İÜ˜YÙR[™[ÜJK[š]X[İÜ˜YÙQš[™Ù\œš[”İÜ˜YÙHØš™Xİ\İÚ[™ÙY\š[™È˜XÚİ\ÈÛ˜\ÚİØ\È›İš[˜[^™YŠNÃBˆ\ÜÙ\™\]X[
-YÙ\İœÛÛŠİ\œ™[XÚÙ]ÊK[š]X[XÚÙ]š[™Ù\œš[”İÜ˜YÙHXÚÙ]Ù][™ÜÈÚ[™ÙY\š[™È˜XÚİ\ÈÛ˜\ÚİØ\È›İš[˜[^™YŠNÃBˆ\ÜÙ\™\]X[
-YÙ\İœÛÛŠØš™XİX[šY™\İ›X\
-
-›İÊHOˆÜ›İË˜XÚÙ]›İËœ]JKœÛÜ
-
-KŠHOˆ	ØVÌ_KÉØVÌW_X›ØØ[PÛÛ\\™J	Ø–Ì_KÉØ–ÌW_X
-JJKYÙ\İœÛÛŠ[š]X[İÜ˜YÙR[™[ÜK›X\
-
-ØXÚÙ]˜[YWJHOˆØXÚÙ]˜[YWJJK”İÜ˜YÙH\İ[™È[™İÛ›ØYYš[HÙ]Y™™\ˆŠNÃBˆÛÛœİ]]YÈH™]ÈÙ]
-[š]X[\Ù\œË›X\
-
-\Ù\ŠHOˆ\Ù\‹šY
-JNÃBˆÛÛœİİÜ˜YÙRÙ^\ÈH™]ÈÙ]
-Øš™XİX[šY™\İ›X\
-
-Øš™Xİ
-HOˆ	ÛØš™Xİ˜XÚÙ]KÉÛØš™Xİœ]X
-JNÃBˆÛÛœİ™XY[H\Ş[˜È
-X›KÛÛ[[œÊHOˆÃBˆÛÛœİ›İÜÈH×NÃBˆ›Üˆ
-]Ù™œÙ]HÈÈÙ™œÙ]
-ÏHL
-HÃBˆÛÛœİ™\İ[H]ØZ]YZ[‹™œ›ÛJX›JKœÙ[Xİ
-ÛÛ[[œÊKœ˜[™ÙJÙ™œÙ]Ù™œÙ]
-ÈNJNÃBˆ\ÜÙ\šY‘\œ›ÜŠ™\İ[™\œ›ÜŠNÃBˆ›İÜËœ\Ú
-‹‹œ™\İ[™]JNÃBˆYˆ
-™\İ[™]K›[™İL
-Hœ™XZÎÃBˆCBˆ™]\›ˆ›İÜÎÃBˆNÃBˆÛÛœİÜ™]šY]ÜËÜİËÛÛ[Y[ËÜ›İİÜÚ\Ù\Ë›İYšXØ][ÛœËZÙ\×HH]ØZ]›ÛZ\ÙK˜[
-ÃBˆX›XÕX›\Ëš[˜ÛY\Êœ™]šY]ÜÈŠHÈ™XY[
-œ™]šY]ÜÈ‹\Ù\—ÚYŠHˆ×KBˆ™XY[
-ÜÚ\ÙWÜÜİÈ‹˜]]Ü—ÚY[XYÙWÜ]ÈŠKBˆ™XY[
-ÜÚ\ÙWØÛÛ[Y[È‹˜]]Ü—ÚYŠKBˆ™XY[
-ÜÚ\ÙWÙÜ›İİÜ™XÛÜ™È‹\Ù\—ÚYİ×Ü]ÜÚ\ÙWÚYŠKBˆ™XY[
-ÜÚ\Ù\È‹\Ù\—ÚYİ×Ü]ŠKBˆ™XY[
-ÜÚ\ÙWÛ›İYšXØ][ÛœÈ‹œ™XÚ\Y[ÚYŠKBˆ™XY[
-ÜÚ\ÙWÜÜİÛZÙ\È‹\Ù\—ÚYŠKBˆJNÃBˆ›Üˆ
-ÛÛœİ\Ù\’YÙˆË‹‹œ™]šY]ÜË›X\
-
-ŠHOˆ‹\Ù\—ÚY
-K‹‹œÜİË›X\
-
-ŠHOˆ‹˜]]Ü—ÚY
-K‹‹˜ÛÛ[Y[Ë›X\
-
-ŠHOˆ‹˜]]Ü—ÚY
-K‹‹™Ü›İİ›X\
-
-ŠHOˆ‹\Ù\—ÚY
-K‹‹ÜÚ\Ù\Ë›X\
-
-ŠHOˆ‹\Ù\—ÚY
-K‹‹››İYšXØ][ÛœË›X\
-
-ŠHOˆ‹œ™XÚ\Y[ÚY
-K‹‹›ZÙ\Ë›X\
-
-ŠHOˆ‹\Ù\—ÚY
-WK™š[\Š
-Y
-HOˆYOOH[
-JHÃBˆ\ÜÙ\›ÚÊ]]YËš\Ê\Ù\’Y
-K™]X˜\ÙH]]URQ™Y™\™[˜ÙH\ÈZ\ÜÚ[™Èœ›ÛHH]]Û˜\ÚİŠNÃBˆCBˆ›Üˆ
-ÛÛœİÜİÙˆÜİÊH›Üˆ
-ÛÛœİØš™Xİ]ÙˆÜİš[XYÙWÜ]ÈÏÈ×JH\ÜÙ\›ÚÊİÜ˜YÙRÙ^\Ëš\ÊÜÚ\ÙK\ÜİZ[XYÙ\ËÉÛØš™Xİ]X
-KœÜİİÈ™Y™\™[˜ÙH\ÈZ\ÜÚ[™Èœ›ÛHHİÜ˜YÙHÛ˜\ÚİŠNÃBˆ›Üˆ
-ÛÛœİ™XÛÜ™ÙˆÜ›İİ
-HYˆ
-™XÛÜ™œİ×Ü]
-H\ÜÙ\›ÚÊİÜ˜YÙRÙ^\Ëš\ÊÜÚ\ÙKYÜ›İİ\İÜËÉÜ™XÛÜ™œİ×Ü]X
-K™Ü›İİİÈ™Y™\™[˜ÙH\ÈZ\ÜÚ[™Èœ›ÛHHİÜ˜YÙHÛ˜\ÚİŠNÃBˆ›Üˆ
-ÛÛœİÜÚ\ÙHÙˆÜÚ\Ù\ÊHYˆ
-ÜÚ\ÙKœİ×Ü]
-H\ÜÙ\›ÚÊİÜ˜YÙRÙ^\Ëš\ÊÜÚ\ÙKYÜ›İİ\İÜËÉİÜÚ\ÙKœİ×Ü]X
-KÜÚ\ÙHİÈ™Y™\™[˜ÙH\ÈZ\ÜÚ[™Èœ›ÛHHİÜ˜YÙHÛ˜\ÚİŠNÃBˆÛÛœİİÜ˜YÙT]H]š›Ú[ŠÛ˜\Úİ\‹œİÜ˜YÙK[X[šY™\İšœÛÛˆŠNÃBˆ]ØZ]Üš]Qš[JİÜ˜YÙT]”ÓÓ‹œİš[™ÚYJÈXÚÙ]ËØš™XİÎˆØš™XİX[šY™\İJKÈ[ÙNˆÍŒ›YÎˆŞˆJNÃBˆš[\Ëœ\Ú
-È]ˆœİÜ˜YÙK[X[šY™\İšœÛÛˆ‹]\Îˆ
-]ØZ]İ]
-İÜ˜YÙT]
-JKœÚ^™KÚLMˆ]ØZ]YÙ\İš[JİÜ˜YÙT]
-HJNÃBˆCBˆ\ÙHHœX›XÈØ][ÙÈİXš[]HÚXÚÈÃBˆÛÛœİØ][ÙĞ\™ÜÈHË‹‹›Û\™ÜËœÛXÙJLJKX›XĞØ][ÙÕX›\ÔÜ[NÃBˆÛÛœİØ][ÙÈHØÚÙ\•\İÛY[BˆÈ]ØZ][Ø\\™J™ØÚÙ\ˆ‹Èœ[ˆ‹‹K\›H‹‹K[™]ÛÜšÈ‹šÜİ‹‹KY[ˆ‹”ÔTÔÕÓÔ‘‹‹KY[ˆ‹”ÔÔÓSÑH‹œÜİÜ™\ÎŒMÈ‹œÜ[‹‹‹˜Ø][ÙĞ\™Ü×K‘[ŠCBˆˆ]ØZ][Ø\\™JœÜ[‹Ø][ÙĞ\™ÜË‘[ŠNÃBˆ\ÜÙ\™Y\\]X[
-”ÓÓ‹œ\œÙJØ][ÙÊKœÛÜ
-
-KX›XÕX›\ËœX›XÈX›HØ][ÙÈÚ[™ÙYY\ˆH[\ŠNÃBˆ\ÙHHœÛ˜\ÚİX[šY™\İš[˜[^˜][ÛˆÃBˆÛÛœİš[š\ÚY]H™]È]J
-KÒTÓÔİš[™Ê
-NÃBˆÛÛœİX[šY™\İHÈ›Ü›X]ˆ›ZÙK]\KX˜XÚİ\]ŒH‹›Ú™Xİ™Yˆ™Y‹İ\Y]š[š\ÚY]]X˜\ÙSÛ‹İÜ˜YÙU˜[œÙ™\‹ÛÛœÚ\İ[˜ŞNˆ•HX›XÈ]X˜\ÙH[\\Ù\ÈÜİÜ™TÔS×Ù[\	ÜÈÙ\šX[^˜X›KYY™\œ˜X›H˜[œØXİ[ÛˆÛ˜\ÚİÈÛÛ˜İ\œ™[ĞSXİ]š]H\È™XÛÜ™YXYÛ›ÜİXØ[H[™Ù\È›İ[˜[Y]H]Û˜\ÚİˆH\˜Ú]™H[™[ÜH[™[Û˜\Úİš[\È\™HÒKLMˆ™\šYšYYˆÒH™\İÜ™\ÈH\˜Ú]™H[È\ÛÛ]Y\™Ù]È[™™\šYšY\È›İÜËÛXÚY\ËÜ˜[Ë[˜İ[ÛœÈ[™™[][ÛœÚ\Ëˆ]]\Ù\œËİÜ˜YÙHØš™Xİ[™[ÜšY\È[™XÚÙ]Ù][™ÜÈ\™H\ÚY™Y›Ü™H[™Y\ˆ^ÜÈÚ[™ÙYÜ›ÜÜË\Ù\šXÙH[™[ÜšY\ÈX]™HHÛ˜\Úİ[˜ÛÛ\]KˆÜ›ÜÜË\Ù\šXÙH]ÛZXÚ]H\È›İ]˜Z[X›K[™\XØ][Ûˆ]™Y™\™[˜Ù\È\™HÚXÚÙYYØZ[œİİÜ˜YÙHØš™XİÈ™Y›Ü™HÛÛ\][Û‹ˆ‹[™[ÜNˆÈ]]\Ù\œÎˆ[š]X[\Ù\œË›[™İ]]ÚLMˆ[š]X[]]š[™Ù\œš[İÜ˜YÙSØš™XİÎˆ[š]X[İÜ˜YÙR[™[ÜK›[™İİÜ˜YÙTÚLMˆ[š]X[İÜ˜YÙQš[™Ù\œš[İÜ˜YÙPXÚÙ]ÎˆXÚÙ]Ë›[™İXÚÙ]Ù][™ÜÔÚLMˆ[š]X[XÚÙ]š[™Ù\œš[K[Z]][ÛœÎˆÈ]]\ÜİÛÜ™ËY[]Y\ËQH˜XİÜœËÚYÛš[™ÈÙ^\ËÙ\ÜÚ[ÛœË[™]]Ù][™ÜÈ\™H›İ[˜ÛYYÈ™\İÜ™HÙ[™\˜]\È[\Ü˜\H\ÜİÛÜ™È[™™\]Z\™\È\ÜİÛÜ™™\Ù]ˆ‹”İ\X˜\ÙK[X[˜YÙY]X˜\ÙHØš™XİÈ[™›Ú™XİÙ][™ÜÈİ]ÚYHX›XËÜİ\X˜\ÙWÛZYÜ˜][ÛœÈ\ÈÙ[XİY]]ÔİÜ˜YÙHÛXÚY\È[™›Ú™Xİ[İÛ™YšYÙÙ\œÈ™\]Z\™HÙ\\˜]HX[˜YÙY\Ù\šXÙHÙ]\ˆ—Kš[\ÈNÃBˆYˆ
-˜\Ù[[™JHX[šY™\İœØÚ[XTİYÙHHœ™KLHÃBˆX[šY™\İœX›XÕX›\ÈHX›XÕX›\ÎÃBˆYˆ
-™XÛİ™\PXÚÙ]
-HX[šY™\İÚ]˜]Ø[™XÛİ™\HHœİÜ˜YÙKZ›İ\›˜[ÃBˆ]ØZ]Üš]Qš[J]š›Ú[ŠÛ˜\Úİ\‹›X[šY™\İšœÛÛˆŠK”ÓÓ‹œİš[™ÚYJX[šY™\İ[ŠKÈ[ÙNˆÍŒ›YÎˆŞˆJNÃBˆYˆ
-Z\ÓÛÜ˜XÚÊH\ÜÙ\Ú[™İÜĞ˜XÚİ\[˜Ü\[ÛŠÛ˜\Úİ\‹YJNÃBˆÛÛœİÈ[›[šÈHH]ØZ][\Ü
-››ÙN™œËÜ›ÛZ\Ù\ÈŠNÃBˆ]ØZ][›[šÊ\X[
-NÃBˆÛÛœÛÛK›ÙÊTÔÎˆ˜XÚİ\Û˜\ÚİÛÛ\]YÈš[\ÏIÙš[\Ë›[™İNÈ\œÛÛ˜[]HØ\È›İš[Y
-NÃBŸHØ]Ú
-\œ›ÜŠHÃBˆÛÛœİÛÙHH\[Ùˆ\œ›ÜË˜ÛÙHOOHœİš[™Èˆ	‰ˆ×–ĞKVŒNW×^ÌKÌŸIË\İ
-\œ›Ü‹˜ÛÙJHÈ\œ›Ü‹˜ÛÙHˆ››Û™HÃBˆÛÛœÛÛK™\œ›ÜŠ˜XÚİ\[˜ÛÛ\]NÈ™\Ù\™HH\X[Û˜\Úİ›ÜˆÜ\˜]Üˆ™]šY]Ëˆ\ÙNˆ	Ü\Ù_NÈØ]YÛÜNˆ	Ù\œ›Ü‹›˜[YHÏÈ[šÛ›İÛˆŸNÈÛÙNˆ	ØÛÙ_K˜
-NÃBˆ›ØÙ\ÜË™^]ÛÙHHNÃBŸCBƒB
