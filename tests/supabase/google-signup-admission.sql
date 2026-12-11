@@ -7,7 +7,36 @@ select public.lt_issue_google_signup(
 );
 reset role;
 
-set local role supabase_auth_admin;
+-- The local test connection cannot SET ROLE supabase_auth_admin. Exercise the
+-- hook as the migration owner and separately verify the exact grants and RLS
+-- policies that the Auth role uses in managed Supabase.
+do $$
+begin
+  if not has_schema_privilege('supabase_auth_admin', 'lt_signup', 'USAGE')
+      or not has_function_privilege('supabase_auth_admin', 'lt_signup.before_user_created(jsonb)', 'EXECUTE')
+      or not has_table_privilege('supabase_auth_admin', 'lt_signup.google_admissions', 'SELECT')
+      or not has_table_privilege('supabase_auth_admin', 'lt_signup.google_admissions', 'DELETE') then
+    raise exception 'Auth hook role is missing the required scoped Google admission grants';
+  end if;
+  if has_schema_privilege('anon', 'lt_signup', 'USAGE')
+      or has_schema_privilege('authenticated', 'lt_signup', 'USAGE')
+      or has_function_privilege('anon', 'lt_signup.before_user_created(jsonb)', 'EXECUTE')
+      or has_function_privilege('authenticated', 'lt_signup.before_user_created(jsonb)', 'EXECUTE')
+      or has_table_privilege('anon', 'lt_signup.google_admissions', 'SELECT')
+      or has_table_privilege('authenticated', 'lt_signup.google_admissions', 'SELECT') then
+    raise exception 'Google signup admission privileges are exposed to application roles';
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'lt_signup'
+      and tablename = 'google_admissions' and policyname = 'inspect_google_signup_admission'
+      and cmd = 'SELECT' and 'supabase_auth_admin' = any(roles))
+      or not exists (select 1 from pg_policies where schemaname = 'lt_signup'
+      and tablename = 'google_admissions' and policyname = 'consume_google_signup_admission'
+      and cmd = 'DELETE' and 'supabase_auth_admin' = any(roles)) then
+    raise exception 'Google admission RLS policies do not match the Auth role';
+  end if;
+end
+$$;
+
 do $$
 declare
   email_address text := 'google-admission-test-' || txid_current() || '@example.test';
@@ -30,7 +59,6 @@ begin
   raise notice 'PASS: Google OAuth hook requires an email-bound server admission';
 end
 $$;
-reset role;
 
 -- Auth insertion must consume the admission and apply only the reviewed
 -- nickname/policy record to a new Google user.
