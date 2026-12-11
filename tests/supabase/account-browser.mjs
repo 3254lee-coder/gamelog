@@ -15,7 +15,10 @@ const desktop=await browser.newPage({viewport:{width:1366,height:850}});
 try {
   await mobile.goto(base+"/login");
   await mobile.getByRole("button",{name:"회원가입하기"}).click();
-  await mobile.getByLabel("가입 연령대").selectOption("adult");
+  const ageLabel=mobile.locator("label").filter({hasText:"만 14세 이상입니다."});
+  const ageCheck=ageLabel.locator('input[type="checkbox"]');
+  assert.equal(await ageCheck.evaluate(element=>element.required),true);
+  await ageCheck.check();
   await mobile.getByPlaceholder("2~20자 닉네임").fill("가입검증");
   await mobile.locator('input[type=email]').fill(email);
   await mobile.locator('input[type=password]').fill(password);
@@ -93,20 +96,12 @@ try {
     assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
 
-  const withdrawEmail="withdraw-browser-"+randomUUID()+"@example.test",withdrawPassword=randomUUID()+"Aa!";
-  const withdrawCreated=await admin.auth.admin.createUser({email:withdrawEmail,password:withdrawPassword,email_confirm:true,user_metadata:{nickname:"탈퇴화면검증"}});
-  if(withdrawCreated.error)throw withdrawCreated.error;
-  const withdrawPage=await browser.newPage({viewport:{width:390,height:844}});
-  await withdrawPage.route(base+"/api/account/withdrawal",route=>route.fulfill({status:202,contentType:"application/json",body:JSON.stringify({status:"queued"})}));
-  await withdrawPage.goto(base+"/login");await withdrawPage.locator("input[type=email]").fill(withdrawEmail);await withdrawPage.locator("input[type=password]").fill(withdrawPassword);await withdrawPage.locator('button[type=submit]').click();await withdrawPage.waitForURL(base+"/my");
-  await withdrawPage.getByLabel("탈퇴 요청 본인 확인").fill(withdrawPassword);withdrawPage.once("dialog",dialog=>dialog.accept());await withdrawPage.getByRole("button",{name:"탈퇴 요청"}).click();
-  await withdrawPage.waitForURL(base+"/login?withdrawal=pending");await withdrawPage.getByText(/탈퇴 요청이 접수되었습니다/).waitFor();
-  await withdrawPage.getByText(/매일 오전 3시대/).waitFor();
-  await withdrawPage.goto(base+"/login?withdrawal=complete");
-  await withdrawPage.getByText(/탈퇴 처리 상태를 확인할 수 없습니다/).waitFor();
-  assert.equal(await withdrawPage.getByText("회원 탈퇴가 완료되었습니다.").count(),0);
-  const stillExists=await admin.auth.admin.getUserById(withdrawCreated.data.user.id);if(stillExists.error)throw stillExists.error;
-  await withdrawPage.close();
+  await mobile.goto(base+"/my");
+  const withdrawalLink=mobile.getByRole("link",{name:"회원 탈퇴 신청 이메일 작성"});
+  const withdrawalHref=await withdrawalLink.getAttribute("href");
+  assert.ok(withdrawalHref?.startsWith("mailto:3254lee@naver.com?"));
+  assert.match(decodeURIComponent(withdrawalHref??""),/LIKE TURTLE 회원 탈퇴 문의/);
+  assert.match(decodeURIComponent(withdrawalHref??""),/비밀번호는 입력하지 마세요/);
 
   await mobile.goto(base+"/admin");
   await mobile.getByText("접근 권한이 없습니다").waitFor();
