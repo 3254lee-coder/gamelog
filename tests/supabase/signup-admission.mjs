@@ -58,11 +58,13 @@ await denied(newEmail(), "adult", adult.data);
 assert.ifError((await signup(adultEmail, "adult", adult.data)).error);
 assert.equal(sql(`select count(*) from lt_signup.admissions where code_digest = sha256(convert_to('${adult.data}','UTF8'))`), "0");
 
-for (const band of ["under14", "14to18"]) {
-  const email = newEmail();
-  await denied(email, band, undefined);
-  assert.ifError((await signup(email, band, approve(email, band))).error);
-}
+const under14Email = newEmail();
+const under14Code = approve(under14Email, "under14");
+await denied(under14Email, "under14", under14Code);
+
+const teenEmail = newEmail();
+await denied(teenEmail, "14to18", undefined);
+assert.ifError((await signup(teenEmail, "14to18", approve(teenEmail, "14to18"))).error);
 const withdrawnEmail = newEmail();
 const withdrawn = approve(withdrawnEmail, "under14");
 asAdmin(`select public.lt_review_minor_signup('${withdrawnEmail}','under14','revoke',false,false,false);`);
