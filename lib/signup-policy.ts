@@ -1,5 +1,5 @@
 export const PUBLIC_CONTACT_EMAIL = "3254lee@naver.com";
-export const SIGNUP_POLICY_VERSION = "2026-12-04";
+export const SIGNUP_POLICY_VERSION = "2026-12-11";
 export const SIGNUP_CODE_PATTERN = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
 
 export function guardianInquiry(ageBand: "under14" | "14to18") {
