@@ -24,7 +24,7 @@ const sections = [
   ["7. 브라우저 저장과 자동 수집", "로그인 유지와 서비스 기능 제공을 위해 브라우저에 인증 정보와 로컬 저장소 값이 저장될 수 있습니다. 접속 과정의 요청·오류 정보는 호스팅 및 서비스 운영을 위해 처리될 수 있습니다. 브라우저 설정에서 저장을 제한하면 로그인이나 일부 기능이 동작하지 않을 수 있습니다."],
   ["8. 정보주체의 권리", "정보주체는 관계 법령에 따른 개인정보 열람·정정·삭제·처리정지 등 권리를 행사할 수 있습니다. 요청은 3254lee@naver.com으로 보내 주세요. 요청자의 본인 여부를 확인하는 데 필요한 최소한의 정보를 요청할 수 있습니다."],
   ["9. 안전한 관리", "운영자는 인증, 권한 관리와 데이터 접근 제한 등 개인정보를 안전하게 관리하기 위한 조치를 적용합니다. 사진과 계정 자료의 접근은 서비스 기능 및 계정 권한에 따라 제한됩니다."],
-  ["10. 시행일", "이 개인정보처리방침은 2026년 12월 11일부터 적용합니다. 변경 내용과 시행일은 서비스에 공개합니다."],
+  ["10. 시행일", "이 개인정보처리방침은 2026년 12월 14일부터 적용합니다. 변경 내용과 시행일은 서비스에 공개합니다."],
 ];
 
 export default function PrivacyPage() {
@@ -34,7 +34,7 @@ export default function PrivacyPage() {
         <Link href="/" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#668b6c] hover:underline">홈으로 돌아가기</Link>
         <header className="mt-5 rounded-[24px] bg-[#eaf2e4] px-5 py-8 sm:px-9 sm:py-10">
           <h1 className="text-2xl font-bold sm:text-3xl">거북이처럼 개인정보처리방침</h1>
-          <p className="mt-3 text-sm text-[#718573]">시행일: 2026년 12월 11일</p>
+          <p className="mt-3 text-sm text-[#718573]">시행일: 2026년 12월 14일</p>
         </header>
         <article className="mt-6 space-y-8 rounded-[24px] border border-[#e3e9df] bg-white p-5 shadow-sm sm:p-9">
           {sections.map(([title, text]) => <section key={title}><h2 className="text-lg font-bold">{title}</h2><p className="mt-3 text-sm leading-7 text-[#526b58] sm:text-base">{text}</p></section>)}
