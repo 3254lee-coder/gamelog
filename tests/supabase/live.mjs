@@ -389,6 +389,8 @@ assert.equal(retiredWithdrawalEndpoint.status,404,"account deletion is requested
 assert.equal(ok(await admin.auth.admin.getUserById(A.id)).user.id,A.id);
 assert.equal(ok(await admin.auth.admin.getUserById(B.id)).user.id,B.id);
 console.log("PASS: Vercel withdrawal endpoint is absent; manual email request remains the user path");
+ok(await admin.from("lt_test_hold").delete().eq("owner_id",A.id));
+assert.equal(await processVerifiedWithdrawal(admin,A.id),true,"an operator-approved synthetic email request must be completable directly");
 const deleted=await admin.auth.admin.getUserById(A.id);
 assert.ok(deleted.error && (deleted.error.status===404 || deleted.error.code==="user_not_found"));
 assert.deepEqual(ok(await admin.from("reviews").select("id").eq("user_id",A.id)),[],"Auth deletion must cascade legacy GAMELOG review");
@@ -452,4 +454,3 @@ assert.deepEqual(ok(await admin.from("tortoise_posts").select("id").eq("id", suc
 assert.deepEqual(ok(await admin.from("tortoise_comments").select().eq("post_id", cPost.id)), [survivingComment]);
 assert.deepEqual(ok(await admin.from("tortoise_posts").select().eq("id", cPost.id).single()), cPost);
 console.log("PASS: sequential withdrawals delete posts and dependent replies while preserving unrelated content.");
-
