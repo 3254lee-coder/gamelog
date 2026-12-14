@@ -396,9 +396,7 @@ assert.ok(deleted.error && (deleted.error.status===404 || deleted.error.code==="
 assert.deepEqual(ok(await admin.from("reviews").select("id").eq("user_id",A.id)),[],"Auth deletion must cascade legacy GAMELOG review");
 assert.equal(ok(await admin.auth.admin.getUserById(B.id)).user.id,B.id);
 ok(await moderationAdmin.rpc("request_verified_withdrawal"));
-const adminWithdrawal=await requestWithdrawal(moderationAdmin,adminUid);
-assert.equal(adminWithdrawal.status,200);
-assert.equal((await adminWithdrawal.json()).status,"complete");
+assert.equal(await processVerifiedWithdrawal(admin,adminUid),true,"an administrator email request must be completed by an operator action");
 const deletedAdminAccount=await admin.auth.admin.getUserById(adminUid);
 assert.ok(deletedAdminAccount.error && (deletedAdminAccount.error.status===404 || deletedAdminAccount.error.code==="user_not_found"));
 assert.equal((await moderationAdmin.rpc("get_tortoise_admin_dashboard")).error?.code,"42501");
