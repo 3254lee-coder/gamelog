@@ -51,7 +51,24 @@ try {
   await mobile.locator('input[type=password]').fill(password);
   await mobile.getByText("전체 확인 및 동의").click();
   await mobile.locator('button[type=submit]').click();
-  await mobile.waitForURL(base+"/my");
+  const immediateSession=await mobile.waitForURL(base+"/my",{timeout:10000}).then(()=>true).catch(()=>false);
+  if(!immediateSession) {
+    const otpPrompt=mobile.getByText("인증 메일을 보냈습니다.");
+    if(!await otpPrompt.isVisible().catch(()=>false)) {
+      throw new Error(`isolated signup did not reach the OTP confirmation state: ${await mobile.locator("body").innerText()}`);
+    }
+    const listed=await admin.auth.admin.listUsers({page:1,perPage:1000});
+    if(listed.error)throw listed.error;
+    const created=listed.data.users.find(user=>user.email===email);
+    assert.ok(created,"the admitted signup must create its Auth account before OTP delivery");
+    const confirmed=await admin.auth.admin.updateUserById(created.id,{email_confirm:true});
+    if(confirmed.error)throw confirmed.error;
+    await mobile.goto(base+"/login");
+    await mobile.locator('input[type=email]').fill(email);
+    await mobile.locator('input[type=password]').fill(password);
+    await mobile.locator('button[type=submit]').click();
+    await mobile.waitForURL(base+"/my");
+  }
   await mobile.locator("input[autocomplete=nickname]").fill("변경검증");
   await mobile.getByRole("button",{name:"프로필 저장"}).click();
   await mobile.getByText("닉네임이 변경되었습니다.").waitFor();
