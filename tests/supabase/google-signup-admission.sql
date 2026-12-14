@@ -3,7 +3,7 @@ begin;
 set local role service_role;
 select public.lt_issue_google_signup(
   'google-admission-test-' || txid_current() || '@example.test',
-  'Google 검증', '2026-12-11', '2026-12-11'
+  'Google 검증', '2026-12-14', '2026-12-14'
 );
 reset role;
 
@@ -76,8 +76,8 @@ declare
 begin
   select raw_user_meta_data into profile from auth.users where email = email_address;
   if profile ->> 'nickname' is distinct from 'Google 검증'
-      or profile ->> 'terms_version' is distinct from '2026-12-11'
-      or profile ->> 'privacy_version' is distinct from '2026-12-11' then
+      or profile ->> 'terms_version' is distinct from '2026-12-14'
+      or profile ->> 'privacy_version' is distinct from '2026-12-14' then
     raise exception 'Google signup metadata was not applied from its admission';
   end if;
   if exists (select 1 from lt_signup.google_admissions
@@ -101,3 +101,4 @@ end
 $$;
 
 rollback;
+

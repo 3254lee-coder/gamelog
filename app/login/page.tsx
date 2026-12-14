@@ -16,6 +16,7 @@ import {
 import {authMessage} from "@/lib/auth-message";
 import { authRedirectUrl } from "@/lib/auth-redirect.mjs";
 import { SIGNUP_POLICY_VERSION } from "@/lib/signup-policy";
+import { FunctionRegion } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase";
 
 type Mode = "login" | "signup";
@@ -35,10 +36,7 @@ export default function LoginPage() {
   useEffect(() => {
     if (initialNoticeRead.current) return;
     initialNoticeRead.current = true;
-    let withdrawalResult: string | null = null;
     try {
-      withdrawalResult = window.sessionStorage.getItem("like-turtle:withdrawal-result");
-      window.sessionStorage.removeItem("like-turtle:withdrawal-result");
       const recoveryEmail = window.sessionStorage.getItem(PASSWORD_RESET_EMAIL_KEY);
       if (recoveryEmail) {
         setEmail(recoveryEmail);
@@ -46,14 +44,6 @@ export default function LoginPage() {
       }
     } catch {
       // Login remains available with manual email entry when browser storage is unavailable.
-    }
-    const status = new URLSearchParams(window.location.search).get("withdrawal");
-    if (status === "pending" && withdrawalResult === "pending") {
-      setMessage("탈퇴 요청이 접수되었습니다. 계정 활동이 제한됩니다. 삭제는 매일 오전 3시대(한국시간)에 순차 처리하며, 지연되면 다음 일정에서 다시 처리합니다. 지연이 계속되면 하단의 회원 탈퇴 문의를 이용해 주세요.");
-    } else if (status === "complete" && withdrawalResult === "complete") {
-      setMessage("회원 탈퇴가 완료되었습니다.");
-    } else if (status === "pending" || status === "complete") {
-      setMessage("이 화면에서는 탈퇴 처리 상태를 확인할 수 없습니다. 하단의 회원 탈퇴 문의를 이용해 주세요.");
     }
     if (new URLSearchParams(window.location.search).get("verified") === "1") setMessage("이메일 인증이 완료되었습니다. 로그인해 주세요.");
     const params = new URLSearchParams(window.location.search);
@@ -134,18 +124,21 @@ export default function LoginPage() {
     setMessage("");
     try {
       if (!isLogin) {
-        const response = await fetch("/api/account/google-signup-admission", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: email.trim(),
-            nickname: nickname.trim(),
-            ageConfirmed,
-            termsAgreed,
-            privacyRead,
-          }),
-        });
-        if (!response.ok) {
+        const { data: admission, error: admissionError } = await db.functions.invoke(
+          "signup-admission",
+          {
+            region: FunctionRegion.ApNortheast2,
+            body: {
+              kind: "google",
+              email: email.trim(),
+              nickname: nickname.trim(),
+              ageConfirmed,
+              termsAgreed,
+              privacyRead,
+            },
+          },
+        );
+        if (admissionError || admission?.status !== "ready") {
           setMessage("Google 가입 확인을 시작할 수 없어요. 입력을 확인하고 다시 시도해 주세요.");
           setBusy(false);
           return;
@@ -219,16 +212,23 @@ export default function LoginPage() {
           setMessage("이메일 인증이 완료되었습니다. 로그인해 주세요.");
         }
       } else if (mode === "signup") {
-        const response = await fetch("/api/account/signup-admission", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: cleanEmail, ageConfirmed, termsAgreed, privacyRead }),
-        });
-        if (!response.ok) {
+        const { data: admission, error: admissionError } = await db.functions.invoke(
+          "signup-admission",
+          {
+            region: FunctionRegion.ApNortheast2,
+            body: {
+              kind: "email",
+              email: cleanEmail,
+              ageConfirmed,
+              termsAgreed,
+              privacyRead,
+            },
+          },
+        );
+        if (admissionError || typeof admission?.admission !== "string") {
           setMessage("가입 연령 확인이 완료되지 않았거나 가입을 시작할 수 없어요.");
           return;
         }
-        const { admission } = await response.json();
         const { data, error } = await db.auth.signUp({
           email: cleanEmail,
           password,
@@ -691,3 +691,4 @@ export default function LoginPage() {
     </main>
   );
 }
+

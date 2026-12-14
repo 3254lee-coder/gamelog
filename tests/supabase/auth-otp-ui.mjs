@@ -37,9 +37,9 @@ const recoveryLinkToken = "synthetic-ui-recovery-link";
 let verifiedRecoveryLink = false;
 
 try {
-  await page.route("**/api/account/signup-admission", async (route) => {
+  await page.route("**/functions/v1/signup-admission**", async (route) => {
     assert.deepEqual(route.request().postDataJSON(), {
-      email, ageConfirmed: true, termsAgreed: true, privacyRead: true,
+      kind: "email", email, ageConfirmed: true, termsAgreed: true, privacyRead: true,
     });
     await route.fulfill({ json: { admission: "77777777-7777-4777-8777-777777777777" } });
   });
@@ -170,3 +170,4 @@ try {
 } finally {
   await browser.close();
 }
+

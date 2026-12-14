@@ -380,26 +380,15 @@ assert.equal(await processVerifiedWithdrawal(admin,A.id,1),false);
 await assert.rejects(processVerifiedWithdrawal(admin,A.id));
 assert.deepEqual(ok(await admin.from("tortoise_posts").select("id").eq("id",post.id)),[]);
 assert.deepEqual(ok(await admin.from("tortoise_comments").select("id").eq("id",reply.id)),[]);
-const endpoint="http://127.0.0.1:3218/api/account/withdrawal";
-async function requestWithdrawal(client,memberId=A.id) {
-  const headers={"Content-Type":"application/json"};
-  if(client)headers.Authorization="Bearer "+ok(await client.auth.getSession()).session.access_token;
-  return fetch(endpoint,{method:"POST",headers,body:JSON.stringify({member:memberId})});
-}
-assert.equal((await requestWithdrawal()).status,401);
-const wrongMember=await requestWithdrawal(B.client);
-assert.ok(!wrongMember.ok);
+const retiredWithdrawalEndpoint=await fetch("http://127.0.0.1:3218/api/account/withdrawal",{
+  method:"POST",
+  headers:{"Content-Type":"application/json","Authorization":"Bearer synthetic-session"},
+  body:JSON.stringify({member:A.id}),
+});
+assert.equal(retiredWithdrawalEndpoint.status,404,"account deletion is requested by email and must not run through Vercel APIs");
 assert.equal(ok(await admin.auth.admin.getUserById(A.id)).user.id,A.id);
 assert.equal(ok(await admin.auth.admin.getUserById(B.id)).user.id,B.id);
-const heldRetry=await requestWithdrawal(A.client);
-assert.equal(heldRetry.status,503);
-assert.equal((await heldRetry.json()).status,"pending-review");
-assert.equal(ok(await admin.auth.admin.getUserById(A.id)).user.id,A.id);
-ok(await admin.from("lt_test_hold").delete().eq("owner_id",A.id));
-const completed=await requestWithdrawal(A.client);
-assert.equal(completed.status,200);
-assert.equal((await completed.json()).status,"complete");
-console.log("PASS: Next.js route preserves a pending account-delete failure, then completes safely on retry");
+console.log("PASS: Vercel withdrawal endpoint is absent; manual email request remains the user path");
 const deleted=await admin.auth.admin.getUserById(A.id);
 assert.ok(deleted.error && (deleted.error.status===404 || deleted.error.code==="user_not_found"));
 assert.deepEqual(ok(await admin.from("reviews").select("id").eq("user_id",A.id)),[],"Auth deletion must cascade legacy GAMELOG review");
@@ -463,3 +452,4 @@ assert.deepEqual(ok(await admin.from("tortoise_posts").select("id").eq("id", suc
 assert.deepEqual(ok(await admin.from("tortoise_comments").select().eq("post_id", cPost.id)), [survivingComment]);
 assert.deepEqual(ok(await admin.from("tortoise_posts").select().eq("id", cPost.id).single()), cPost);
 console.log("PASS: sequential withdrawals delete posts and dependent replies while preserving unrelated content.");
+

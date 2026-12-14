@@ -6,6 +6,7 @@ on:
       - '.github/workflows/withdrawal-integration.yml'
       - 'tests/supabase/**'
       - 'supabase/functions/withdrawal-worker-isolated/**'
+      - 'supabase/functions/signup-admission/**'
       - 'app/community/**'
       - 'app/login/**'
       - 'app/admin/**'
@@ -110,4 +111,5 @@ jobs:
       - run: bash tests/supabase/run.sh
         env:
           LT_BROWSER_MODULES: ${{ runner.temp }}/lt-browser/node_modules
+
 
