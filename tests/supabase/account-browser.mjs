@@ -16,10 +16,13 @@ try {
   // The isolated browser suite exercises the real local Auth admission trigger.
   // Keep the already-validated Edge Function as a separately tested service
   // boundary rather than starting another runtime in this browser harness.
-  await mobile.route(/\/functions\/v1\/signup-admission$/,async route=>{
+  await mobile.route("**/functions/v1/signup-admission*",async route=>{
     const request=route.request();
     const origin=request.headers().origin??"";
-    if(origin!==base) return route.fulfill({status:403});
+    if(origin!==base) {
+      console.error("Unexpected isolated signup origin",origin);
+      return route.fulfill({status:403});
+    }
     if(request.method()==="OPTIONS") return route.fulfill({
       status:204,
       headers:{
@@ -30,10 +33,12 @@ try {
       },
     });
     const body=request.postDataJSON();
+    console.log("Intercepted isolated signup admission",request.method(),request.url(),body?.kind);
     if(body?.kind!=="email"||body.ageConfirmed!==true||body.termsAgreed!==true||body.privacyRead!==true) {
       return route.fulfill({status:400,headers:{"access-control-allow-origin":origin},json:{status:"invalid"}});
     }
     const issued=await admin.rpc("lt_issue_adult_signup",{email_address:String(body.email??"").trim().toLowerCase()});
+    if(issued.error) console.error("Isolated signup admission RPC failed",issued.error.code,issued.error.message);
     return route.fulfill({
       status:issued.error?503:200,
       headers:{"access-control-allow-origin":origin,"cache-control":"no-store"},
