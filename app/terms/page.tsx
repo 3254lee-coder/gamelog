@@ -36,7 +36,7 @@ export default function TermsPage() {
         <Link href="/" className="inline-flex min-h-11 items-center text-sm font-semibold text-[#668b6c] hover:underline">홈으로 돌아가기</Link>
         <header className="mt-5 rounded-[24px] bg-[#eaf2e4] px-5 py-8 sm:px-9 sm:py-10">
           <h1 className="text-2xl font-bold sm:text-3xl">거북이처럼 이용약관</h1>
-          <p className="mt-3 text-sm text-[#718573]">시행일: 2026년 12월 11일</p>
+          <p className="mt-3 text-sm text-[#718573]">시행일: 2026년 12월 14일</p>
         </header>
         <article className="mt-6 space-y-8 rounded-[24px] border border-[#e3e9df] bg-white p-5 shadow-sm sm:p-9">
           {sections.map(([title, text]) => <section key={title}><h2 className="text-lg font-bold">{title}</h2><p className="mt-3 text-sm leading-7 text-[#526b58] sm:text-base">{text}</p></section>)}
