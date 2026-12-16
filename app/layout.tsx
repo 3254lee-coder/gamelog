@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Header from "@/components/header";
 import MobileNav from "@/components/mobile-nav";
-import SiteAnalytics from "@/components/site-analytics";
 import SiteFooter from "@/components/site-footer";
 import "./globals.css";
 
@@ -118,8 +117,6 @@ export default function RootLayout({
         <SiteFooter withdrawalEmail={withdrawalEmail} />
 
         <MobileNav />
-
-        <SiteAnalytics />
       </body>
     </html>
   );
