@@ -61,7 +61,7 @@ export const metadata: Metadata = {
     google: "obvuDWQvvT_CjtlPoauYG-3e0I1M1x0InlZv6BB3azg",
     other: {
       "naver-site-verification":
-        "bc822860d02c2737861ce058b46c8f86577ef5f3",
+        "8a5e23f07570a598e9526aa7730a22523ee64d76",
     },
   },
 
