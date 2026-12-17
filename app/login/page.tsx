@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import GoogleSignupButton from "@/components/google-signup-button";
 import {
   ArrowRight,
   Heart,
@@ -73,6 +74,8 @@ export default function LoginPage() {
   const router = useRouter();
   const isLogin = mode === "login";
   const allAgreed = termsAgreed && privacyRead;
+  const nicknameLength = Array.from(nickname.trim()).length;
+  const googleSignupReady = nicknameLength >= 2 && nicknameLength <= 20 && ageConfirmed && allAgreed;
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -94,56 +97,16 @@ export default function LoginPage() {
   }, [router]);
 
   async function continueWithGoogle() {
-    if (busy || showSignupOtp) return;
+    if (busy) return;
     const db = getSupabase();
     if (!db) {
       setMessage("Supabase 연결 설정을 확인해 주세요.");
       return;
     }
-    if (!isLogin && !email.trim()) {
-      setMessage("Google 계정에 연결된 이메일 주소를 입력해 주세요.");
-      return;
-    }
-    if (!isLogin) {
-      const cleanNickname = nickname.trim();
-      if (Array.from(cleanNickname).length < 2 || Array.from(cleanNickname).length > 20) {
-        setMessage("닉네임은 2~20자로 입력해 주세요.");
-        return;
-      }
-      if (!ageConfirmed) {
-        setMessage("만 14세 이상인지 확인해 주세요.");
-        return;
-      }
-      if (!allAgreed) {
-        setMessage("이용약관에 동의하고 개인정보 처리 안내를 확인해 주세요.");
-        return;
-      }
-    }
 
     setBusy(true);
     setMessage("");
     try {
-      if (!isLogin) {
-        const { data: admission, error: admissionError } = await db.functions.invoke(
-          "signup-admission",
-          {
-            region: FunctionRegion.ApNortheast2,
-            body: {
-              kind: "google",
-              email: email.trim(),
-              nickname: nickname.trim(),
-              ageConfirmed,
-              termsAgreed,
-              privacyRead,
-            },
-          },
-        );
-        if (admissionError || admission?.status !== "ready") {
-          setMessage("Google 가입 확인을 시작할 수 없어요. 입력을 확인하고 다시 시도해 주세요.");
-          setBusy(false);
-          return;
-        }
-      }
       const { error } = await db.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -155,6 +118,37 @@ export default function LoginPage() {
       if (error) throw error;
     } catch (error) {
       setMessage(authMessage(error, "Google 로그인을 시작하지 못했습니다."));
+      setBusy(false);
+    }
+  }
+
+  async function finishGoogleSignup(credential: string, nonce: string) {
+    if (busy || isLogin || showSignupOtp || !googleSignupReady) return;
+    const db = getSupabase();
+    if (!db) {
+      setMessage("Supabase 연결 설정을 확인해 주세요.");
+      return;
+    }
+
+    setBusy(true);
+    setMessage("");
+    try {
+      const { data: admission, error: admissionError } = await db.functions.invoke("signup-admission", {
+        region: FunctionRegion.ApNortheast2,
+        body: { kind: "google", credential, nonce, nickname: nickname.trim(), ageConfirmed, termsAgreed, privacyRead },
+      });
+      if (admissionError || admission?.status !== "ready") {
+        setMessage("Google 가입 확인을 완료하지 못했습니다. 선택한 계정과 가입 정보를 확인하고 다시 시도해 주세요.");
+        return;
+      }
+
+      const { error } = await db.auth.signInWithIdToken({ provider: "google", token: credential, nonce });
+      if (error) throw error;
+      router.replace("/my");
+      router.refresh();
+    } catch (error) {
+      setMessage(authMessage(error, "Google 가입을 완료하지 못했습니다."));
+    } finally {
       setBusy(false);
     }
   }
@@ -242,7 +236,7 @@ export default function LoginPage() {
               terms_version: SIGNUP_POLICY_VERSION,
               privacy_version: SIGNUP_POLICY_VERSION,
               signup_age_band: "adult",
-              signup_admission: admission,
+              signup_admission: admission.admission,
               policy_acknowledged_at: new Date().toISOString(),
             },
           },
@@ -431,6 +425,7 @@ export default function LoginPage() {
             </div>
           ) : <>
           <div className="space-y-5">
+            {isLogin && <>
             <button
               type="button"
               disabled={busy}
@@ -443,6 +438,7 @@ export default function LoginPage() {
             <div className="flex items-center gap-3 text-xs text-[#9aa89a]" aria-hidden="true">
               <span className="h-px flex-1 bg-[#edf0e9]" />또는 이메일로 계속하기<span className="h-px flex-1 bg-[#edf0e9]" />
             </div>
+            </>}
             {!isLogin && (
               <label className="flex items-start gap-3 rounded-xl bg-[#f5f9f2] p-4 text-sm leading-6">
                 <input
@@ -483,6 +479,8 @@ export default function LoginPage() {
                 />
               </label>
             )}
+
+            {!isLogin && <p className="text-sm font-bold">이메일로 가입할 때만 아래 이메일과 비밀번호를 입력해 주세요.</p>}
 
             <label className="block">
               <span className="mb-2 flex items-center gap-2 text-sm font-bold">
@@ -630,6 +628,14 @@ export default function LoginPage() {
             </fieldset>
           )}
 
+          {!isLogin && (
+            <section aria-label="Google 계정으로 가입" className="mt-6 space-y-3">
+              <p className="text-sm font-bold">Google 계정으로 가입</p>
+              <p className="text-sm">닉네임을 입력하고 만 14세 이상 및 필수 약관을 확인해 주세요. 이메일과 비밀번호는 입력하지 않아도 됩니다.</p>
+              {googleSignupReady && <GoogleSignupButton busy={busy} onCredential={finishGoogleSignup} />}
+            </section>
+          )}
+
           <button
             type="submit"
             disabled={busy || (!isLogin && !allAgreed)}
@@ -639,7 +645,7 @@ export default function LoginPage() {
               ? "처리 중..."
               : isLogin
                 ? "로그인"
-                : "가입하기"}
+                : "이메일로 가입하기"}
 
             {!busy && <ArrowRight size={18} />}
           </button>

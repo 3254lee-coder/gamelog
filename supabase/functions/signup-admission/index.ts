@@ -1,3 +1,7 @@
+import { createRemoteJWKSet, jwtVerify } from "npm:jose@6.1.3";
+
+const GOOGLE_CLIENT_ID = "202255257537-1hh08kuu26i33lkavgi4taunl5hje894.apps.googleusercontent.com";
+const GOOGLE_KEYS = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "");
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const POLICY_VERSION = "2026-12-16";
@@ -13,7 +17,7 @@ function corsHeaders(origin: string | null): HeadersInit {
   if (!origin || (!ALLOWED_ORIGINS.has(origin) && !VERCEL_PREVIEW_ORIGIN.test(origin))) return {};
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-region",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Max-Age": "600",
     "Vary": "Origin",
@@ -38,6 +42,25 @@ function validNickname(value: unknown): value is string {
   const nickname = value.trim();
   const length = Array.from(nickname).length;
   return length >= 2 && length <= 20 && !/[\p{C}]/u.test(nickname);
+}
+
+async function googleEmail(credential: unknown, nonce: unknown): Promise<string | null> {
+  if (typeof credential !== "string" || credential.length > 8192 ||
+      typeof nonce !== "string" || !/^[0-9a-f]{64}$/.test(nonce)) return null;
+  try {
+    const { payload } = await jwtVerify(credential, GOOGLE_KEYS, {
+      issuer: ["https://accounts.google.com", "accounts.google.com"],
+      audience: GOOGLE_CLIENT_ID,
+      algorithms: ["RS256"],
+      requiredClaims: ["exp", "sub", "nonce", "iat"],
+    });
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(nonce));
+    const hashedNonce = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    if (payload.nonce !== hashedNonce || payload.email_verified !== true || !validEmail(payload.email)) return null;
+    return payload.email.trim().toLowerCase();
+  } catch {
+    return null;
+  }
 }
 
 async function rpc(name: string, args: Record<string, unknown>) {
@@ -74,20 +97,22 @@ Deno.serve(async (request: Request) => {
   const body = await request.json().catch(() => null);
   if (
     !body || body.ageConfirmed !== true || body.termsAgreed !== true ||
-    body.privacyRead !== true || !validEmail(body.email)
+    body.privacyRead !== true
   ) {
     return json(400, { status: "invalid" }, origin);
   }
 
   try {
-    const email = body.email.trim().toLowerCase();
-    if (body.kind === "email") {
+    if (body.kind === "email" && validEmail(body.email)) {
+      const email = body.email.trim().toLowerCase();
       const admission = await rpc("lt_issue_adult_signup", { email_address: email });
       return typeof admission === "string"
         ? json(200, { admission }, origin)
         : json(503, { status: "unavailable" }, origin);
     }
     if (body.kind === "google" && validNickname(body.nickname)) {
+      const email = await googleEmail(body.credential, body.nonce);
+      if (!email) return json(403, { status: "invalid-google-credential" }, origin);
       await rpc("lt_issue_google_signup", {
         email_address: email,
         requested_nickname: body.nickname.trim(),
