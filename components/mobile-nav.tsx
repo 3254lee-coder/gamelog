@@ -45,10 +45,7 @@ export default function MobileNav() {
   return (
     <nav
       aria-label="모바일 주요 메뉴"
-      className="fixed inset-x-0 bottom-0 z-[60] border-t border-[#e3eadf] bg-[#fffefa]/95 shadow-[0_-5px_25px_rgba(50,75,55,0.06)] backdrop-blur-xl md:hidden"
-      style={{
-        paddingBottom: "env(safe-area-inset-bottom)",
-      }}
+      className="mobile-primary-nav fixed inset-x-0 bottom-0 z-[60] border-t border-[#e3eadf] bg-[#fffefa]/95 shadow-[0_-5px_25px_rgba(50,75,55,0.06)] backdrop-blur-xl md:hidden"
     >
       <div className="mx-auto grid max-w-lg grid-cols-5 gap-1 px-2 pb-2 pt-2">
         {items.map((item) => {

@@ -9,7 +9,7 @@ const partnershipHref =
 
 export default function SiteFooter({ withdrawalEmail }: { withdrawalEmail: string }) {
   return (
-    <footer className="mt-24 border-t border-[#dce5d8] bg-[#f5f7f0] max-md:mb-20">
+    <footer className="site-footer mt-24 border-t border-[#dce5d8] bg-[#f5f7f0]">
       <div className="container-site py-5 sm:py-6">
         <div className="flex items-center gap-3 border-b border-[#dce5d8] pb-4">
           <Image

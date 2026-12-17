@@ -64,3 +64,22 @@ body {
   background: #526f9c;
   transform: translateY(-2px);
 }
+
+@media (width < 768px) {
+  body {
+    --mobile-nav-bottom-space: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Netlify injects a fixed badge iframe with an initial height of 92px. */
+  body:has(> iframe#nl-badge-frame) {
+    --mobile-nav-bottom-space: max(92px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobile-primary-nav {
+    padding-bottom: var(--mobile-nav-bottom-space);
+  }
+
+  .site-footer {
+    margin-bottom: calc(5rem + var(--mobile-nav-bottom-space));
+  }
+}
